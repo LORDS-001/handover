@@ -1,12 +1,14 @@
 "use client";
 
-import { AtSign, MapPin, Store } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { AtSign, Camera, MapPin, Store } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useRef, useState, type FormEvent } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { PreviewBadge } from "@/components/ui/preview-badge";
 import { useToast } from "@/components/ui/toast";
+import { api, ApiCallError, errorMessage } from "@/lib/client/api";
+import { uploadPhoto } from "@/lib/client/upload";
 
 export interface SettingsData {
   name: string;
@@ -17,38 +19,94 @@ export interface SettingsData {
   avatarUrl: string | null;
 }
 
-/** Shop profile. [PREVIEW] Saving is simulated. */
+/** Shop profile: name, photo, about, location. */
 export function SettingsForm({ initial }: { initial: SettingsData }) {
   const toast = useToast();
+  const router = useRouter();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [saved, setSaved] = useState(initial);
   const [data, setData] = useState(initial);
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [nameError, setNameError] = useState<string>();
   const set = (k: keyof SettingsData) => (e: { target: { value: string } }) => setData((d) => ({ ...d, [k]: e.target.value }));
-  const dirty = JSON.stringify(data) !== JSON.stringify(initial);
+  const dirty = JSON.stringify(data) !== JSON.stringify(saved);
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (data.name.trim().length < 2) return setNameError("Give your shop a name");
     setSaving(true);
-    setTimeout(() => {
-      setSaving(false);
+    try {
+      await api("/api/shop", { name: data.name, bio: data.bio, location: data.location, avatarUrl: data.avatarUrl }, { method: "PATCH" });
+      setSaved(data);
       toast("Shop details saved");
-    }, 700);
+      router.refresh();
+    } catch (err) {
+      if (err instanceof ApiCallError && err.field === "name") setNameError(err.message);
+      else toast(errorMessage(err), "error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const pickPhoto = async (file: File | undefined) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/") || file.size > 8 * 1024 * 1024) return toast("Choose a photo under 8 MB", "error");
+    setUploading(true);
+    try {
+      const url = await uploadPhoto(file, "avatar");
+      setData((d) => ({ ...d, avatarUrl: url }));
+    } catch (err) {
+      toast(errorMessage(err), "error");
+    } finally {
+      setUploading(false);
+    }
   };
 
   return (
     <form onSubmit={submit} className="flex max-w-2xl flex-col gap-6">
       <section className="flex flex-col gap-5 rounded-card bg-surface p-5 shadow-1 sm:p-6 dark:border dark:border-border">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-h2 font-bold">Shop profile</h2>
-          <PreviewBadge label="Preview: saving is simulated" />
-        </div>
-        <div className="flex items-center gap-4">
+        <h2 className="text-h2 font-bold">Shop profile</h2>
+        <div className="flex flex-wrap items-center gap-4">
           <Avatar name={data.name || "?"} src={data.avatarUrl} size="lg" />
-          <div className="text-small text-text-2">
+          <div className="min-w-0 flex-1 text-small text-text-2">
             <p className="font-medium text-text">Shop photo</p>
-            <p>Your initials are used until you add one.</p>
+            <p>{data.avatarUrl ? "Buyers see this on your shop and items." : "Your initials are used until you add one."}</p>
           </div>
+          <div className="flex gap-2">
+            <Button type="button" variant="secondary" loading={uploading} onClick={() => fileRef.current?.click()} icon={<Camera size={16} aria-hidden />}>
+              {data.avatarUrl ? "Change" : "Add photo"}
+            </Button>
+            {data.avatarUrl && (
+              <Button type="button" variant="ghost" onClick={() => setData((d) => ({ ...d, avatarUrl: null }))}>
+                Remove
+              </Button>
+            )}
+          </div>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            aria-label="Choose a shop photo"
+            className="sr-only"
+            tabIndex={-1}
+            onChange={(e) => {
+              pickPhoto(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+          />
         </div>
-        <Input label="Shop name" icon={<Store size={17} aria-hidden />} value={data.name} onChange={set("name")} />
+        <Input
+          label="Shop name"
+          icon={<Store size={17} aria-hidden />}
+          value={data.name}
+          onChange={(e) => {
+            set("name")(e);
+            setNameError(undefined);
+          }}
+          error={nameError}
+          maxLength={60}
+        />
         <Input label="Shop link" icon={<AtSign size={17} aria-hidden />} value={data.slug} readOnly hint={`handover.ng/s/${data.slug} · changing it breaks links you've already shared`} />
         <div className="flex flex-col gap-1.5">
           <label htmlFor="bio" className="text-small font-medium">About your shop</label>
@@ -62,19 +120,19 @@ export function SettingsForm({ initial }: { initial: SettingsData }) {
             placeholder="What you sell and how you hand over."
           />
         </div>
-        <Input label="Location" icon={<MapPin size={17} aria-hidden />} value={data.location} onChange={set("location")} hint="Shown to buyers to plan a meetup." />
+        <Input label="Location" icon={<MapPin size={17} aria-hidden />} value={data.location} onChange={set("location")} maxLength={80} hint="Shown to buyers to plan a meetup." />
       </section>
 
       <section className="flex flex-col gap-5 rounded-card bg-surface p-5 shadow-1 sm:p-6 dark:border dark:border-border">
         <h2 className="text-h2 font-bold">Account</h2>
-        <Input label="Sign-in email" type="email" value={data.email} onChange={set("email")} hint="Sign-in links are sent here. Never shown to buyers." />
+        <Input label="Sign-in email" type="email" value={data.email} readOnly hint="Sign-in links are sent here. Never shown to buyers." />
       </section>
 
       <div className="flex gap-2">
         <Button type="submit" loading={saving} disabled={!dirty}>
           Save changes
         </Button>
-        <Button type="button" variant="ghost" disabled={!dirty} onClick={() => setData(initial)}>
+        <Button type="button" variant="ghost" disabled={!dirty} onClick={() => setData(saved)}>
           Discard
         </Button>
       </div>

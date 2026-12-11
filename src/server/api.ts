@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { AuthError, AuthErrorCode } from "@/lib/auth";
 import { OrderError, type OrderErrorCode } from "@/lib/orders/service";
 import type { DB } from "@/lib/db";
+import type { ListingError, ListingErrorCode } from "@/lib/listings";
 import { buyerView } from "@/lib/orders/buyer-view";
 import { orderById } from "./queries";
 
@@ -47,6 +48,10 @@ export function handler<A extends unknown[]>(fn: (req: Request, ...rest: A) => P
       // (instrumentation starts it), so class identity differs between route handlers.
       if (isOrderError(error)) return fail(STATUS[error.code] ?? 400, error.code, error.message);
       if (isAuthError(error)) return fail(AUTH_STATUS[error.code] ?? 400, error.code, error.message);
+      if (isNamed<ListingError>(error, "ListingError")) {
+        return Response.json({ error: { code: error.code, message: error.message, field: error.field } }, { status: LISTING_STATUS[error.code] ?? 400 });
+      }
+      if (isNamed<Error>(error, "UploadError")) return fail(422, "invalid_photo", error.message);
       if (error instanceof z.ZodError) return fail(400, "invalid_request", error.issues[0]?.message ?? "Invalid request");
       if (error instanceof Error && (error.name === "FiberRpcError" || error.name === "AbortError")) {
         console.error("[api] payment network error", error);
@@ -67,6 +72,17 @@ const AUTH_STATUS: Record<AuthErrorCode, number> = {
   has_shop: 409,
   invalid_shop: 400,
 };
+
+const LISTING_STATUS: Record<ListingErrorCode, number> = {
+  not_found: 404,
+  invalid_listing: 400,
+  invalid_photo: 422,
+  invalid_profile: 400,
+};
+
+function isNamed<T extends Error>(error: unknown, name: string): error is T {
+  return error instanceof Error && error.name === name;
+}
 
 function isAuthError(error: unknown): error is AuthError {
   return error instanceof Error && error.name === "AuthError" && typeof (error as AuthError).code === "string";
@@ -105,4 +121,14 @@ export function buyerOrder(db: DB, id: string) {
   const order = orderById(db, id.toUpperCase());
   if (!order) throw new OrderError("not_found", "Order not found");
   return buyerView(order);
+}
+
+/** The signed-in seller's id for seller-only routes: 401 when signed out, 403 before onboarding. */
+export async function requireSeller(): Promise<{ id: string; slug: string }> {
+  const { sessionEmail, authService } = await import("./auth");
+  const email = await sessionEmail();
+  if (!email) throw new ApiError(401, "unauthorized", "Sign in first");
+  const seller = authService().sellerByEmail(email);
+  if (!seller) throw new ApiError(403, "no_shop", "Set up your shop first");
+  return { id: seller.id, slug: seller.shop_slug };
 }

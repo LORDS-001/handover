@@ -13,7 +13,7 @@ import { saveCode } from "@/lib/buyer-codes";
 import { api, ApiCallError, errorMessage } from "@/lib/client/api";
 import { readRef } from "@/lib/client/ref-source";
 import { cn } from "@/lib/cn";
-import { formatNaira, formatRusd } from "@/lib/money";
+import { ASSET, formatNaira, formatRusd } from "@/lib/money";
 import type { BuyerOrderView } from "@/lib/orders/buyer-view";
 import { generatePreimage, paymentHashFor } from "@/lib/secret";
 import { LockedPanel, type LockedOrder } from "./locked-panel";
@@ -273,7 +273,7 @@ export function CheckoutFlow({
                 type="button"
                 onClick={() => {
                   setBalance(balance + BigInt(100) * BigInt(10) ** BigInt(rusdDecimals));
-                  toast("Added 100 test RUSD", "info");
+                  toast(`Added 100 test ${ASSET}`, "info");
                 }}
                 disabled={step === "paying"}
                 className="inline-flex h-8 items-center gap-1 rounded-full bg-surface-2 px-3 text-caption font-medium text-text hover:bg-border disabled:opacity-40"

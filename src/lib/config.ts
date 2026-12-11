@@ -36,13 +36,25 @@ const schema = z.object({
   FIBER_CURRENCY: z.enum(["Fibb", "Fibt", "Fibd"]).default("Fibt"),
   FIBER_LOG_CALLS: z.enum(["0", "1"]).default("1"),
 
-  /** RUSD UDT type script. Leave unset to price in CKB shannons (useful for the spike). */
+  /** Where seller photos are stored (re-encoded to WebP). Keep it on persistent disk. */
+  UPLOADS_DIR: z.string().default("./data/uploads"),
+
+  /**
+   * What buyers pay with: CKB (plain CKB, amounts in shannons) or RUSD (needs the RUSD_* type script).
+   * NEXT_PUBLIC_ so the browser shows the same label; it is read at build time there.
+   */
+  NEXT_PUBLIC_PAYMENT_ASSET: z.enum(["CKB", "RUSD"]).default("CKB"),
+
+  /** RUSD UDT type script. Only used when NEXT_PUBLIC_PAYMENT_ASSET=RUSD. */
   RUSD_CODE_HASH: hex.optional(),
   RUSD_HASH_TYPE: z.enum(["type", "data", "data1", "data2"]).default("type"),
   RUSD_ARGS: hex.optional(),
-  /** [Q] Confirm RUSD's decimals on testnet. */
+  /** Decimals of the payment asset. CKB has 8 (1 CKB = 100,000,000 shannons); confirm RUSD's on testnet. */
   RUSD_DECIMALS: z.coerce.number().int().min(0).max(18).default(8),
-  /** [MOCK] Fixed naira rate. */
+  /**
+   * [MOCK] Fixed naira price of one unit of the payment asset (one CKB or one RUSD).
+   * For testnet CKB this is a demo rate, not the market price, so test orders stay small.
+   */
   NAIRA_PER_RUSD: z.coerce.number().positive().default(1600),
 
   /** How long the buyer has to pay once the invoice exists. */
@@ -68,6 +80,9 @@ export function getConfig(): Config {
         "ORDER_HOLD_HOURS must leave at least 2h of margin before INVOICE_FINAL_EXPIRY_HOURS, " +
           "so the platform cancels (refunds) before the TLC itself times out.",
       );
+    }
+    if (cached.NEXT_PUBLIC_PAYMENT_ASSET === "RUSD" && !(cached.RUSD_CODE_HASH && cached.RUSD_ARGS)) {
+      throw new Error("NEXT_PUBLIC_PAYMENT_ASSET=RUSD needs RUSD_CODE_HASH and RUSD_ARGS. Use CKB, or set the RUSD type script.");
     }
   }
   return cached;

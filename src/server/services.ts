@@ -3,7 +3,9 @@ import { connection } from "next/server";
 import { getConfig } from "@/lib/config";
 import { getDb } from "@/lib/db";
 import type { Escrow } from "@/lib/escrow";
+import { ListingService } from "@/lib/listings";
 import { OrderService } from "@/lib/orders/service";
+import { UploadStore } from "@/lib/uploads";
 import { createEscrow } from "@/lib/payments";
 
 type Services = { orders: OrderService; escrow: Escrow };
@@ -23,6 +25,23 @@ export function coreServices(): Services {
     };
   }
   return globalForServices.__handoverServices;
+}
+
+/** Seller photos on disk. */
+export function uploadStore() {
+  const config = getConfig();
+  return new UploadStore(getDb(config.DATABASE_PATH), config.UPLOADS_DIR);
+}
+
+/** Product and shop-profile writes for the signed-in seller. */
+export function listingService() {
+  const config = getConfig();
+  const uploads = uploadStore();
+  return new ListingService(
+    getDb(config.DATABASE_PATH),
+    { nairaPerUnit: config.NAIRA_PER_RUSD, decimals: config.RUSD_DECIMALS },
+    (url, sellerId) => uploads.ownedBy(url, sellerId),
+  );
 }
 
 /** Database only (no Fiber), deferred to request time. */

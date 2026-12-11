@@ -72,7 +72,6 @@ export function Onboarding({ ownerName }: { ownerName?: string | null }) {
         ownerName: ownerName || undefined,
       });
       setDone(true);
-      router.refresh();
     } catch (err) {
       if (err instanceof ApiCallError && (err.code === "slug_taken" || err.code === "invalid_slug")) setSlugError(err.message);
       else if (err instanceof ApiCallError && err.code === "has_shop") router.replace("/dashboard");

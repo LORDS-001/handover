@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { StatusChip } from "@/components/ui/chips";
+import { ASSET } from "@/lib/money";
 
 const STEPS = [
   {
@@ -64,7 +65,10 @@ const FAQ = [
   },
   {
     q: "What do I pay with?",
-    a: "A dollar stablecoin (RUSD) on Fiber Network. Prices are shown in naira so you always know what you're paying.",
+    a:
+      ASSET === "RUSD"
+        ? "A dollar stablecoin (RUSD) on Fiber Network. Prices are shown in naira so you always know what you're paying."
+        : "CKB, sent over Fiber Network, a fast payment network. Prices are shown in naira so you always know what you're paying.",
   },
 ];
 
