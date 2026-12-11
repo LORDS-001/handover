@@ -71,7 +71,7 @@ export function LockedPanel({ order, fallbackCode }: { order: LockedOrder; fallb
   return (
     <div className="flex flex-col items-center gap-6 text-center">
       <div className="flex flex-col items-center gap-3">
-        <span className="grid size-14 animate-padlock place-items-center rounded-full bg-accent-soft text-accent">
+        <span className="grid size-14 animate-padlock place-items-center rounded-full bg-accent-soft text-accent-ink">
           <Lock size={26} strokeWidth={1.75} aria-hidden />
         </span>
         <StatusChip state="locked" />
@@ -111,7 +111,7 @@ export function LockedPanel({ order, fallbackCode }: { order: LockedOrder; fallb
       ) : (
         <div className="flex w-full max-w-sm flex-col gap-3 rounded-card border border-border p-5 text-left">
           <p className="flex items-center gap-2 text-body font-medium">
-            <KeyRound size={18} className="text-accent" aria-hidden />
+            <KeyRound size={18} className="text-accent-ink" aria-hidden />
             Your code isn&apos;t on this device
           </p>
           <p className="text-small text-text-2">

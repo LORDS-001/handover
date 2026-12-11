@@ -39,7 +39,8 @@ export type OrderErrorCode =
   | "wrong_code"
   | "too_many_attempts"
   | "expired"
-  | "settling";
+  | "settling"
+  | "payment_failed";
 
 export class OrderError extends Error {
   constructor(public readonly code: OrderErrorCode, message: string) {
@@ -59,6 +60,8 @@ export class OrderService {
     private readonly escrow: Escrow,
     private readonly policy: Policy,
     private readonly now: () => number = Date.now,
+    /** Seeded demo orders never touched a real node; leave them out of reconciliation unless payments are simulated. */
+    private readonly options: { reconcileSeeded: boolean } = { reconcileSeeded: true },
   ) {}
 
   get(id: string): OrderRow {
@@ -196,6 +199,9 @@ export class OrderService {
     if (this.now() > (order.payment_due_at ?? 0)) throw new OrderError("expired", "Payment window has closed");
     const result = await this.escrow.payFromDemoWallet(order.invoice_address);
     this.log(orderId, "payment_sent", { status: result.status, error: result.error });
+    if (result.status === "Failed") {
+      throw new OrderError("payment_failed", "The payment didn't go through. Nothing was charged. Try again.");
+    }
     return this.reconcile(orderId);
   }
 
@@ -206,6 +212,7 @@ export class OrderService {
   async reconcile(orderId: string): Promise<OrderRow> {
     const order = this.get(orderId);
     if (!order.payment_hash || (order.state !== "awaiting_payment" && order.state !== "locked")) return order;
+    if (!this.options.reconcileSeeded && this.isSeeded(orderId)) return order;
     const hash = order.payment_hash;
     const now = this.now();
     const status = await this.escrow.status(hash);
@@ -283,10 +290,17 @@ export class OrderService {
     return this.get(orderId);
   }
 
+  private isSeeded(orderId: string) {
+    return !!this.db.prepare("SELECT 1 FROM events WHERE order_id = ? AND type = 'seeded_demo_data'").get(orderId);
+  }
+
   /** Orders the watcher should look at. */
   openOrderIds(): string[] {
+    const seeded = this.options.reconcileSeeded
+      ? ""
+      : "AND id NOT IN (SELECT order_id FROM events WHERE type = 'seeded_demo_data')";
     return (
-      this.db.prepare("SELECT id FROM orders WHERE state IN ('awaiting_payment', 'locked')").all() as { id: string }[]
+      this.db.prepare(`SELECT id FROM orders WHERE state IN ('awaiting_payment', 'locked') ${seeded}`).all() as { id: string }[]
     ).map((r) => r.id);
   }
 }

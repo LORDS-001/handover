@@ -14,7 +14,7 @@ interface Toast {
 const ToastContext = createContext<(message: string, tone?: Tone) => void>(() => {});
 
 const ICON = { success: CircleCheck, info: Info, error: CircleAlert } as const;
-const TONE = { success: "text-success", info: "text-accent", error: "text-danger" } as const;
+const TONE = { success: "text-success", info: "text-accent-ink", error: "text-danger" } as const;
 
 /** design.md §6 Toast: bottom right, 14 radius, surface + shadow-3, icon + message, 4s. */
 export function ToastProvider({ children }: { children: ReactNode }) {

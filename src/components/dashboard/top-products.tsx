@@ -28,7 +28,7 @@ function ProductArt({ p, className, decorative }: { p: TopProductItem; className
   return (
     <div className={cn("grid size-full place-items-center bg-gradient-to-br from-accent-soft to-surface-2", className)}>
       {/* Side cards are mostly hidden behind the centre card; initials there would just be clipped. */}
-      {!decorative && <span className="text-h1 font-bold text-accent">{initials}</span>}
+      {!decorative && <span className="text-h1 font-bold text-accent-ink">{initials}</span>}
     </div>
   );
 }
@@ -44,7 +44,7 @@ export function TopProducts({ products }: { products: TopProductItem[] }) {
   if (n === 0) {
     return (
       <section className="flex flex-col items-center justify-center gap-2 rounded-card bg-gradient-to-br from-accent-soft to-surface p-6 text-center shadow-1 dark:border dark:border-border">
-        <PackageOpen size={28} strokeWidth={1.5} className="text-accent" aria-hidden />
+        <PackageOpen size={28} strokeWidth={1.5} className="text-accent-ink" aria-hidden />
         <h2 className="text-h2 font-bold">Your top products</h2>
         <p className="text-small text-text-2">Your best sellers will appear here after your first completed orders.</p>
       </section>

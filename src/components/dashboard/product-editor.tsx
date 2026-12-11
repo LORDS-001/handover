@@ -1,15 +1,16 @@
 "use client";
 
-import { ImagePlus, Star, Trash2, X } from "lucide-react";
+import { ImagePlus, Loader2, Star, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { PreviewBadge } from "@/components/ui/preview-badge";
 import { ProductCard } from "@/components/ui/product-card";
 import { useToast } from "@/components/ui/toast";
 import { CATEGORIES } from "@/lib/catalog";
+import { api, ApiCallError, errorMessage } from "@/lib/client/api";
+import { uploadPhoto } from "@/lib/client/upload";
 import { cn } from "@/lib/cn";
 import { formatRusd, nairaToRusdUnits } from "@/lib/money";
 
@@ -28,10 +29,12 @@ export interface EditableProduct {
 const MAX_PHOTOS = 4;
 const MAX_BYTES = 8 * 1024 * 1024;
 
+/** A photo on the form: uploaded (url) or still uploading (local preview only). */
+type Photo = { key: string; url?: string; preview: string };
+
 /**
  * PRD S3: add or edit a listing. Photos first (what sells on social), then
  * the essentials, with a live preview of the card buyers will see.
- * [PREVIEW] Photos stay in this browser and saving is simulated.
  */
 export function ProductEditor({
   initial,
@@ -49,7 +52,7 @@ export function ProductEditor({
   const fileRef = useRef<HTMLInputElement>(null);
   const objectUrls = useRef<string[]>([]);
 
-  const [photos, setPhotos] = useState<string[]>(initial?.images ?? []);
+  const [photos, setPhotos] = useState<Photo[]>((initial?.images ?? []).map((url) => ({ key: url, url, preview: url })));
   const [title, setTitle] = useState(initial?.title ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
   const [category, setCategory] = useState(initial?.category ?? "fashion");
@@ -57,7 +60,9 @@ export function ProductEditor({
   const [stock, setStock] = useState(initial ? String(initial.stock) : "1");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState<"draft" | "active" | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const uploading = photos.some((p) => !p.url);
   /** Clear a field's error as soon as the seller edits it. */
   const clearError = (field: string) => setErrors((e) => (e[field] ? { ...e, [field]: "" } : e));
 
@@ -69,37 +74,75 @@ export function ProductEditor({
   const addFiles = (files: FileList | null) => {
     if (!files) return;
     const room = MAX_PHOTOS - photos.length;
-    const accepted: string[] = [];
     let rejected = 0;
     for (const f of Array.from(files).slice(0, room)) {
       if (!f.type.startsWith("image/") || f.size > MAX_BYTES) {
         rejected++;
         continue;
       }
-      const url = URL.createObjectURL(f);
-      objectUrls.current.push(url);
-      accepted.push(url);
+      const preview = URL.createObjectURL(f);
+      objectUrls.current.push(preview);
+      const key = preview;
+      setPhotos((p) => [...p, { key, preview }]);
+      uploadPhoto(f, "product")
+        .then((url) => setPhotos((p) => p.map((x) => (x.key === key ? { ...x, url } : x))))
+        .catch((err) => {
+          setPhotos((p) => p.filter((x) => x.key !== key));
+          toast(errorMessage(err), "error");
+        });
     }
-    setPhotos((p) => [...p, ...accepted]);
     if (files.length > room) toast(`Up to ${MAX_PHOTOS} photos. Extra ones were skipped.`, "info");
     if (rejected) toast("Some files weren't images under 8 MB, so they were skipped.", "error");
     setErrors((e) => ({ ...e, photos: "" }));
   };
 
-  const save = (status: "draft" | "active") => (e?: FormEvent) => {
+  const save = (status: "draft" | "active") => async (e?: FormEvent) => {
     e?.preventDefault();
     const next: Record<string, string> = {};
     if (title.trim().length < 3) next.title = "Add a short title buyers will recognise";
     if (priceNaira < 100) next.price = "Set a price of at least ₦100";
     if (!Number.isInteger(Number(stock)) || Number(stock) < 0) next.stock = "Stock must be 0 or more";
-    if (status === "active" && !initial && photos.length === 0) next.photos = "Add at least one photo before publishing";
+    if (status === "active" && photos.length === 0) next.photos = "Add at least one photo before publishing";
+    if (uploading) next.photos = "Wait for the photos to finish uploading";
     setErrors(next);
     if (Object.keys(next).length) return;
     setSaving(status);
-    setTimeout(() => {
+    const body = {
+      title: title.trim(),
+      description: description.trim(),
+      category,
+      priceNaira,
+      stock: Number(stock),
+      status,
+      images: photos.map((p) => p.url!),
+    };
+    try {
+      if (initial) await api(`/api/products/${initial.id}`, body, { method: "PATCH" });
+      else await api("/api/products", body);
       toast(status === "active" ? (initial ? "Changes are live" : "Your item is live. Share the link!") : "Saved as a draft");
       router.push("/dashboard/products");
-    }, 700);
+      router.refresh();
+    } catch (err) {
+      const field = err instanceof ApiCallError ? err.field : undefined;
+      if (field) setErrors({ [field]: errorMessage(err) });
+      else toast(errorMessage(err), "error");
+      setSaving(null);
+    }
+  };
+
+  const remove = async () => {
+    if (!initial) return;
+    setDeleting(true);
+    try {
+      await api(`/api/products/${initial.id}`, undefined, { method: "DELETE" });
+      setConfirmDelete(false);
+      toast("Item deleted");
+      router.push("/dashboard/products");
+      router.refresh();
+    } catch (err) {
+      toast(errorMessage(err), "error");
+      setDeleting(false);
+    }
   };
 
   return (
@@ -111,19 +154,24 @@ export function ProductEditor({
               <h2 className="text-h2 font-bold">Photos</h2>
               <p className="text-small text-text-2">Up to {MAX_PHOTOS}. The first one is the cover. Clear, daylight shots sell fastest.</p>
             </div>
-            <PreviewBadge label="Preview: photos stay on this device" />
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {photos.map((src, i) => (
-              <div key={src} className="group photo-frame relative aspect-square overflow-hidden rounded-image bg-surface-2">
-                {/* eslint-disable-next-line @next/next/no-img-element -- local object URLs */}
-                <img src={src} alt={`Photo ${i + 1}`} className="size-full object-cover" />
+            {photos.map(({ key, preview, url }, i) => (
+              <div key={key} className="group photo-frame relative aspect-square overflow-hidden rounded-image bg-surface-2">
+                {/* eslint-disable-next-line @next/next/no-img-element -- local previews and seller uploads */}
+                <img src={preview} alt={`Photo ${i + 1}`} className={cn("size-full object-cover", !url && "opacity-60")} />
+                {!url && (
+                  <span className="absolute inset-0 grid place-items-center" role="status">
+                    <Loader2 size={22} className="animate-spin text-text" aria-hidden />
+                    <span className="sr-only">Uploading photo {i + 1}</span>
+                  </span>
+                )}
                 {i === 0 ? (
                   <span className="absolute left-2 top-2 rounded-full bg-surface/90 px-2 py-0.5 text-[11px] font-medium backdrop-blur">Cover</span>
                 ) : (
                   <button
                     type="button"
-                    onClick={() => setPhotos((p) => [src, ...p.filter((x) => x !== src)])}
+                    onClick={() => setPhotos((p) => [p[i], ...p.filter((x) => x.key !== key)])}
                     aria-label={`Make photo ${i + 1} the cover`}
                     className="absolute left-2 top-2 grid size-7 place-items-center rounded-full bg-surface/90 text-text-2 backdrop-blur hover:text-text"
                   >
@@ -132,7 +180,7 @@ export function ProductEditor({
                 )}
                 <button
                   type="button"
-                  onClick={() => setPhotos((p) => p.filter((x) => x !== src))}
+                  onClick={() => setPhotos((p) => p.filter((x) => x.key !== key))}
                   aria-label={`Remove photo ${i + 1}`}
                   className="absolute right-2 top-2 grid size-7 place-items-center rounded-full bg-surface/90 text-text-2 backdrop-blur hover:text-danger"
                 >
@@ -150,7 +198,7 @@ export function ProductEditor({
                   addFiles(e.dataTransfer.files);
                 }}
                 className={cn(
-                  "flex aspect-square flex-col items-center justify-center gap-2 rounded-image border-2 border-dashed text-small font-medium text-text-2 transition-colors hover:border-accent hover:text-accent",
+                  "flex aspect-square flex-col items-center justify-center gap-2 rounded-image border-2 border-dashed text-small font-medium text-text-2 transition-colors hover:border-accent-ink hover:text-accent-ink",
                   errors.photos ? "border-danger" : "border-border",
                 )}
               >
@@ -190,7 +238,7 @@ export function ProductEditor({
               onChange={(e) => setDescription(e.target.value)}
               maxLength={1000}
               placeholder="Condition, size, what's included, where you can meet."
-              className="rounded-control border border-border bg-surface-2 px-3.5 py-2.5 text-body outline-none placeholder:text-text-3 focus:border-accent focus:ring-2 focus:ring-accent/40"
+              className="rounded-control border border-border bg-surface-2 px-3.5 py-2.5 text-body outline-none placeholder:text-text-3 focus:border-accent-ink focus:ring-2 focus:ring-accent/40"
             />
             <p className="num text-right text-caption text-text-3">{description.length}/1000</p>
           </div>
@@ -254,7 +302,7 @@ export function ProductEditor({
               priceRusd: priceNaira > 0 ? nairaToRusdUnits(priceNaira, nairaPerRusd, rusdDecimals).toString() : undefined,
               stock: Number(stock) || 0,
               category,
-              imageUrl: photos[0] ?? null,
+              imageUrl: photos[0]?.preview ?? null,
               seller,
             }}
           />
@@ -272,7 +320,6 @@ export function ProductEditor({
             </Button>
           )}
         </div>
-        <PreviewBadge label="Preview: saving is simulated" className="self-center" />
       </aside>
 
       {initial && (
@@ -290,15 +337,7 @@ export function ProductEditor({
             <Button type="button" variant="secondary" onClick={() => setConfirmDelete(false)}>
               Keep it
             </Button>
-            <Button
-              type="button"
-              variant="ink"
-              onClick={() => {
-                setConfirmDelete(false);
-                toast("Item deleted");
-                router.push("/dashboard/products");
-              }}
-            >
+            <Button type="button" variant="ink" loading={deleting} onClick={remove}>
               Delete
             </Button>
           </div>

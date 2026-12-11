@@ -1,4 +1,5 @@
 import "server-only";
+import { signedInSeller } from "./auth";
 import type { DB } from "@/lib/db";
 import { buildSeries, percentChange, RANGES, type MoneyEvent, type RangeKey, type RangeSeries } from "@/lib/dashboard/series";
 import type { OrderSource } from "@/lib/orders/service";
@@ -35,16 +36,9 @@ export interface TopProduct {
   imageUrl: string | null;
 }
 
-/**
- * The signed-in seller. Auth isn't built yet (PRD S1, 12-13 Dec), so this
- * uses DEMO_SELLER_SLUG, or the oldest seller in the database.
- */
-export function currentSeller(db: DB): Seller | null {
-  const slug = process.env.DEMO_SELLER_SLUG;
-  const row = slug
-    ? db.prepare("SELECT id, display_name, shop_slug, avatar_url FROM sellers WHERE shop_slug = ?").get(slug)
-    : db.prepare("SELECT id, display_name, shop_slug, avatar_url FROM sellers ORDER BY created_at LIMIT 1").get();
-  return (row as Seller | undefined) ?? null;
+/** The signed-in seller (PRD S1). Null when signed out or before onboarding. */
+export async function currentSeller(): Promise<Seller | null> {
+  return signedInSeller();
 }
 
 /** Counts for the sidebar badge and top-bar bell. */

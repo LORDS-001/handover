@@ -66,7 +66,7 @@ export function CashOut({ balance }: { balance: number }) {
           <button type="button" onClick={() => {
               setAmount(String(balance));
               setError((x) => ({ ...x, amount: "" }));
-            }} className="-mt-2 self-start text-caption font-medium text-accent hover:underline">
+            }} className="-mt-2 self-start text-caption font-medium text-accent-ink hover:underline">
             Use full balance
           </button>
           <div className="flex flex-col gap-1.5">
@@ -77,7 +77,7 @@ export function CashOut({ balance }: { balance: number }) {
                 id="bank"
                 value={bank}
                 onChange={(e) => setBank(e.target.value)}
-                className="h-11 w-full appearance-none rounded-control border border-border bg-surface-2 pl-10 pr-3.5 text-body outline-none focus:border-accent focus:ring-2 focus:ring-accent/40"
+                className="h-11 w-full appearance-none rounded-control border border-border bg-surface-2 pl-10 pr-3.5 text-body outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent/40"
               >
                 {BANKS.map((b) => (
                   <option key={b}>{b}</option>

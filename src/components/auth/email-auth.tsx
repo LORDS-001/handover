@@ -1,57 +1,84 @@
 "use client";
 
-import { ArrowRight, Mail, MailCheck } from "lucide-react";
+import { ArrowRight, Mail, MailCheck, Store } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { PreviewBadge } from "@/components/ui/preview-badge";
+import { api, ApiCallError, errorMessage } from "@/lib/client/api";
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-/**
- * PRD S1: sellers sign in with an emailed link (no passwords to forget).
- * [PREVIEW] No email is sent; "Open the link" stands in for clicking it.
- */
-export function EmailAuth({ mode }: { mode: "login" | "signup" }) {
+/** PRD S1: sellers sign in with an emailed link (no passwords to forget). */
+export function EmailAuth({ mode, demo = false }: { mode: "login" | "signup"; demo?: boolean }) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string>();
+  const [formError, setFormError] = useState<string>();
   const [sending, setSending] = useState(false);
-  const [sent, setSent] = useState(false);
+  const [demoBusy, setDemoBusy] = useState(false);
+  const [sent, setSent] = useState<{ devLink?: string }>();
   const signup = mode === "signup";
-  const next = signup ? "/onboarding" : "/dashboard";
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
+    setFormError(undefined);
     if (!EMAIL.test(email.trim())) return setError("Enter an email address like you@example.com");
     setSending(true);
-    setTimeout(() => {
+    try {
+      const res = await api<{ sent: boolean; devLink?: string }>("/api/auth/link", {
+        email: email.trim(),
+        name: signup && name.trim() ? name.trim() : undefined,
+      });
+      setSent({ devLink: res.devLink });
+    } catch (err) {
+      if (err instanceof ApiCallError && err.code === "invalid_email") setError(err.message);
+      else setFormError(errorMessage(err));
+    } finally {
       setSending(false);
-      setSent(true);
-    }, 800);
+    }
+  };
+
+  const tryDemo = async () => {
+    setDemoBusy(true);
+    setFormError(undefined);
+    try {
+      const { next } = await api<{ next: string }>("/api/auth/demo", {});
+      router.push(next);
+      router.refresh();
+    } catch (err) {
+      setFormError(errorMessage(err));
+      setDemoBusy(false);
+    }
   };
 
   if (sent) {
     return (
       <div className="flex flex-col items-center gap-4 rounded-window bg-surface p-8 text-center shadow-1 dark:border dark:border-border">
-        <span className="grid size-14 animate-rise place-items-center rounded-full bg-accent-soft text-accent">
+        <span className="grid size-14 animate-rise place-items-center rounded-full bg-accent-soft text-accent-ink">
           <MailCheck size={26} strokeWidth={1.75} aria-hidden />
         </span>
         <h1 className="text-h1 font-bold">Check your email</h1>
-        <p className="text-body text-text-2">
+        <p className="text-body text-text-2" role="status">
           We sent a sign-in link to <span className="font-medium text-text">{email.trim()}</span>. It works once and expires in
-          15 minutes.
+          15 minutes. Not there? Check spam or promotions.
         </p>
-        <div className="mt-2 flex w-full flex-col gap-2">
-          <Button size="lg" block onClick={() => router.push(next)} icon={<ArrowRight size={18} aria-hidden />}>
-            Open the link
-          </Button>
-          <PreviewBadge label="Preview: no email is sent" className="self-center" />
-        </div>
-        <button type="button" onClick={() => setSent(false)} className="text-small text-text-2 underline-offset-4 hover:text-text hover:underline">
+        {sent.devLink && (
+          <div className="flex w-full flex-col gap-2 rounded-control border border-dashed border-border p-3 text-left">
+            <p className="text-caption text-text-2">Email isn&apos;t set up on this development server, so here is the link:</p>
+            <a href={sent.devLink} className="inline-flex h-11 items-center justify-center gap-2 rounded-control bg-accent px-4 font-medium text-on-accent hover:bg-accent-hover">
+              Open the sign-in link
+              <ArrowRight size={16} aria-hidden />
+            </a>
+          </div>
+        )}
+        <button
+          type="button"
+          onClick={() => setSent(undefined)}
+          className="text-small text-text-2 underline-offset-4 hover:text-text hover:underline"
+        >
           Use a different email
         </button>
       </div>
@@ -69,7 +96,7 @@ export function EmailAuth({ mode }: { mode: "login" | "signup" }) {
         </p>
       </div>
       {signup && (
-        <Input label="Your name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Tola Adeyemi" />
+        <Input label="Your name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Tola Adeyemi" maxLength={80} />
       )}
       <Input
         label="Email"
@@ -84,14 +111,25 @@ export function EmailAuth({ mode }: { mode: "login" | "signup" }) {
         }}
         error={error}
         placeholder="you@example.com"
+        maxLength={254}
         autoFocus
       />
+      {formError && (
+        <p role="alert" className="rounded-control bg-danger-soft px-3.5 py-2.5 text-small text-danger">
+          {formError}
+        </p>
+      )}
       <Button type="submit" size="lg" block loading={sending}>
-        {signup ? "Create my shop" : "Email me a sign-in link"}
+        {signup ? "Email me a link to start" : "Email me a sign-in link"}
       </Button>
+      {demo && (
+        <Button type="button" variant="secondary" size="lg" block loading={demoBusy} onClick={tryDemo} icon={<Store size={18} aria-hidden />}>
+          Look around the demo shop
+        </Button>
+      )}
       <p className="text-center text-small text-text-2">
         {signup ? "Already selling? " : "New to Handover? "}
-        <Link href={signup ? "/login" : "/signup"} className="font-medium text-accent hover:underline">
+        <Link href={signup ? "/login" : "/signup"} className="font-medium text-accent-ink hover:underline">
           {signup ? "Log in" : "Start selling"}
         </Link>
       </p>

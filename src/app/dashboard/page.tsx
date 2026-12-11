@@ -7,22 +7,18 @@ import { TopProducts } from "@/components/dashboard/top-products";
 import { StatCard, StatCardSkeleton } from "@/components/ui/cards";
 import {
   attentionCounts,
-  currentSeller,
   recentOrders,
   salesSeries,
   stats,
   topProducts,
 } from "@/server/dashboard";
-import { database } from "@/server/services";
+import { sellerContext } from "@/server/seller";
 
 export const metadata = { title: "Overview" };
 
 const LAGOS_HOUR = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Lagos", hour: "numeric", hour12: false });
 
-async function load() {
-  const db = await database();
-  return { db, seller: currentSeller(db), now: Date.now() };
-}
+const load = sellerContext;
 
 function greetingFor(now: number) {
   const h = Number(LAGOS_HOUR.format(now));

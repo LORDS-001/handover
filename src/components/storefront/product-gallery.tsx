@@ -25,7 +25,7 @@ export function ProductGallery({ images, category, title }: { images: string[]; 
               onClick={() => setActive(i)}
               className={cn(
                 "photo-frame aspect-square overflow-hidden rounded-image border-2 transition-colors",
-                i === active ? "border-accent" : "border-transparent opacity-80 hover:opacity-100",
+                i === active ? "border-accent-ink" : "border-transparent opacity-80 hover:opacity-100",
               )}
             >
               <ProductImage src={src} category={category} />

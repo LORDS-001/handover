@@ -25,6 +25,8 @@ const mono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  // Share links and preview images need absolute URLs. APP_URL is read when the app is built.
+  metadataBase: new URL(process.env.APP_URL ?? "http://localhost:3000"),
   title: { default: "Handover — pay with protection", template: "%s · Handover" },
   description:
     "Buy from social sellers with protection. Your money is locked until you show your code at handover, and returned if the handover doesn't happen.",
