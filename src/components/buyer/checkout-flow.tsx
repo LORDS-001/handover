@@ -213,7 +213,7 @@ export function CheckoutFlow({
               { Icon: RotateCcw, t: "Returned if the handover doesn't happen", d: `Automatically, within ${holdHours} hours.` },
             ].map(({ Icon, t, d }) => (
               <li key={t} className="flex gap-3">
-                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent-soft text-accent">
+                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent-soft text-accent-ink">
                   <Icon size={17} strokeWidth={1.75} aria-hidden />
                 </span>
                 <span>
@@ -236,7 +236,7 @@ export function CheckoutFlow({
               <p className="text-body font-medium">This item just sold out</p>
               <p className="text-small text-text-2">
                 Nothing was charged.{" "}
-                <Link href={`/s/${product.seller.slug}`} className="font-medium text-accent hover:underline">
+                <Link href={`/s/${product.seller.slug}`} className="font-medium text-accent-ink hover:underline">
                   See what else {product.seller.name} has
                 </Link>
               </p>
@@ -305,7 +305,7 @@ export function CheckoutFlow({
           </dl>
 
           {step === "paying" ? (
-            <div className="flex h-12 items-center justify-center gap-2 rounded-control bg-accent-soft text-body font-medium text-accent" role="status">
+            <div className="flex h-12 items-center justify-center gap-2 rounded-control bg-accent-soft text-body font-medium text-accent-ink" role="status">
               <Loader2 size={18} className="animate-spin" aria-hidden />
               {payingNote}…
             </div>
@@ -333,7 +333,7 @@ export function CheckoutFlow({
             </p>
             <p>
               Bookmark this page. Your order lives at{" "}
-              <Link href={`/o/${order.id}`} className="mono font-medium text-accent hover:underline">
+              <Link href={`/o/${order.id}`} className="mono font-medium text-accent-ink hover:underline">
                 /o/{order.id}
               </Link>
               .

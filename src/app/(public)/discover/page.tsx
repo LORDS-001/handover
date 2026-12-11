@@ -22,7 +22,7 @@ async function Sellers() {
             <span className="min-w-0">
               <span className="flex items-center gap-1 text-body font-bold">
                 <span className="truncate">{s.name}</span>
-                {s.verified && <BadgeCheck size={15} className="shrink-0 text-accent" aria-label="Verified" />}
+                {s.verified && <BadgeCheck size={15} className="shrink-0 text-accent-ink" aria-label="Verified" />}
               </span>
               {s.location && (
                 <span className="flex items-center gap-1 text-caption text-text-2">

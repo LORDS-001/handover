@@ -32,8 +32,8 @@ export function Chip({ className, children }: { className?: string; children: Re
 const STATUS: Record<OrderState, { Icon: LucideIcon; tone: string }> = {
   created: { Icon: Clock, tone: "bg-surface-2 text-text-2" },
   awaiting_payment: { Icon: Clock, tone: "bg-warning-soft text-warning" },
-  locked: { Icon: Lock, tone: "bg-accent-soft text-accent" },
-  completed: { Icon: Check, tone: "bg-success-soft text-success" },
+  locked: { Icon: Lock, tone: "bg-accent-soft text-accent-ink" },
+  completed: { Icon: Check, tone: "bg-ink text-on-ink" },
   expired_refunded: { Icon: RotateCcw, tone: "bg-surface-2 text-text-2" },
   cancelled: { Icon: X, tone: "bg-surface-2 text-text-2" },
 };

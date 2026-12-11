@@ -29,7 +29,7 @@ function Checkbox({ checked, onChange, label }: { checked: boolean; onChange: ()
       checked={checked}
       onChange={onChange}
       aria-label={label}
-      className="size-[18px] cursor-pointer appearance-none rounded-[6px] border border-border bg-surface transition-colors checked:border-accent checked:bg-accent checked:bg-[url('data:image/svg+xml;utf8,<svg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2016%2016%22%20fill=%22none%22%20stroke=%22white%22%20stroke-width=%222.5%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22><path%20d=%22M3.5%208.5l3%203%206-7%22/></svg>')] bg-center bg-no-repeat"
+      className="size-[18px] cursor-pointer appearance-none rounded-[6px] border border-border bg-surface transition-colors checked:border-accent-ink checked:bg-accent checked:bg-[url('data:image/svg+xml;utf8,<svg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2016%2016%22%20fill=%22none%22%20stroke=%22black%22%20stroke-width=%222.5%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22><path%20d=%22M3.5%208.5l3%203%206-7%22/></svg>')] bg-center bg-no-repeat"
     />
   );
 }
@@ -96,7 +96,7 @@ export function OrdersTable({
             {title}
           </h2>
           {viewAll && (
-            <Link href="/dashboard/orders" className="text-small font-medium text-accent hover:underline underline-offset-4">
+            <Link href="/dashboard/orders" className="text-small font-medium text-accent-ink hover:underline underline-offset-4">
               View all
             </Link>
           )}
@@ -110,7 +110,7 @@ export function OrdersTable({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search"
-              className="h-10 w-40 rounded-control border border-border bg-surface-2 pl-9 pr-3 text-small text-text outline-none placeholder:text-text-3 focus:border-accent focus:ring-2 focus:ring-accent/40 sm:w-48"
+              className="h-10 w-40 rounded-control border border-border bg-surface-2 pl-9 pr-3 text-small text-text outline-none placeholder:text-text-3 focus:border-accent-ink focus:ring-2 focus:ring-accent/40 sm:w-48"
             />
           </label>
           <button
@@ -155,7 +155,7 @@ export function OrdersTable({
           <span className="font-medium text-text">
             <span className="num">{selected.size}</span> selected
           </span>
-          <button type="button" onClick={exportCsv} className="inline-flex items-center gap-1.5 font-medium text-accent hover:underline">
+          <button type="button" onClick={exportCsv} className="inline-flex items-center gap-1.5 font-medium text-accent-ink hover:underline">
             <Download size={15} aria-hidden />
             Export CSV
           </button>
@@ -218,7 +218,7 @@ export function OrdersTable({
                     )}
                     <td className="mono num whitespace-nowrap text-caption text-text-2">{o.id}</td>
                     <td className="truncate font-medium" title={o.item}>
-                      <Link href={`/dashboard/orders/${o.id}`} className="hover:text-accent hover:underline underline-offset-4">
+                      <Link href={`/dashboard/orders/${o.id}`} className="hover:text-accent-ink hover:underline underline-offset-4">
                         {o.item}
                       </Link>
                     </td>

@@ -124,7 +124,7 @@ function SidebarView({ ordersBadge, pathname }: NavProps & { pathname: string | 
           href="/dashboard/products/new"
           title="Add product"
           className={cn(
-            "flex h-11 items-center gap-2 rounded-control px-3 text-body font-medium text-accent transition-colors hover:bg-accent-soft",
+            "flex h-11 items-center gap-2 rounded-control px-3 text-body font-medium text-accent-ink transition-colors hover:bg-accent-soft",
             "justify-center",
             !collapsed && "xl:justify-start",
           )}

@@ -116,7 +116,7 @@ export function SettingsForm({ initial }: { initial: SettingsData }) {
             maxLength={280}
             value={data.bio}
             onChange={set("bio")}
-            className="rounded-control border border-border bg-surface-2 px-3.5 py-2.5 text-body outline-none placeholder:text-text-3 focus:border-accent focus:ring-2 focus:ring-accent/40"
+            className="rounded-control border border-border bg-surface-2 px-3.5 py-2.5 text-body outline-none placeholder:text-text-3 focus:border-accent-ink focus:ring-2 focus:ring-accent/40"
             placeholder="What you sell and how you hand over."
           />
         </div>

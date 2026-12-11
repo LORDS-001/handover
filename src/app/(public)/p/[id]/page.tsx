@@ -74,15 +74,15 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
             )}
             <ul className="flex flex-col gap-2.5 text-small text-text-2">
               <li className="flex items-start gap-2.5">
-                <Lock size={16} className="mt-0.5 shrink-0 text-accent" aria-hidden />
+                <Lock size={16} className="mt-0.5 shrink-0 text-accent-ink" aria-hidden />
                 Your money is locked. The seller can&apos;t take it yet.
               </li>
               <li className="flex items-start gap-2.5">
-                <ScanLine size={16} className="mt-0.5 shrink-0 text-accent" aria-hidden />
+                <ScanLine size={16} className="mt-0.5 shrink-0 text-accent-ink" aria-hidden />
                 Released when you show your code at handover.
               </li>
               <li className="flex items-start gap-2.5">
-                <RotateCcw size={16} className="mt-0.5 shrink-0 text-accent" aria-hidden />
+                <RotateCcw size={16} className="mt-0.5 shrink-0 text-accent-ink" aria-hidden />
                 Returned to you if the handover doesn&apos;t happen.
               </li>
             </ul>
@@ -99,7 +99,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
                 <span className="min-w-0">
                   <span className="flex items-center gap-1 text-body font-bold">
                     <span className="truncate">{p.seller.name}</span>
-                    {p.seller.verified && <BadgeCheck size={16} className="shrink-0 text-accent" aria-label="Verified seller" />}
+                    {p.seller.verified && <BadgeCheck size={16} className="shrink-0 text-accent-ink" aria-label="Verified seller" />}
                   </span>
                   {p.seller.location && (
                     <span className="flex items-center gap-1 text-caption text-text-2">
@@ -129,7 +129,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
         <section aria-labelledby="more" className="mt-14 flex flex-col gap-4">
           <div className="flex items-center justify-between">
             <h2 id="more" className="text-h2 font-bold">More from {p.seller.name}</h2>
-            <Link href={`/s/${p.seller.slug}`} className="text-small font-medium text-accent hover:underline">Visit shop</Link>
+            <Link href={`/s/${p.seller.slug}`} className="text-small font-medium text-accent-ink hover:underline">Visit shop</Link>
           </div>
           <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
             {more.map((m) => (

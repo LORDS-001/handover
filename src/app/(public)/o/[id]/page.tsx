@@ -19,7 +19,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
       <div className="mx-auto flex max-w-lg flex-col items-center gap-3 px-4 py-16 text-center">
         <h1 className="text-h1 font-bold">We can&apos;t find that order</h1>
         <p className="text-body text-text-2">Check the link, or open it on the phone you paid with.</p>
-        <Link href="/discover" className="font-medium text-accent hover:underline">
+        <Link href="/discover" className="font-medium text-accent-ink hover:underline">
           Browse shops
         </Link>
       </div>

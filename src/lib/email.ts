@@ -33,7 +33,7 @@ export async function sendSignInEmail(config: Config, to: string, link: string) 
     <tr><td>
       <p style="margin:0 0 8px;font-size:20px;font-weight:700">Sign in to Handover</p>
       <p style="margin:0 0 24px;font-size:15px;line-height:22px;color:#575e6b">Tap the button to sign in. It works once and expires in 15 minutes.</p>
-      <a href="${link}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:12px 20px;border-radius:12px">Sign in</a>
+      <a href="${link}" style="display:inline-block;background:#3CC68A;color:#04130B;text-decoration:none;font-weight:600;font-size:15px;padding:12px 20px;border-radius:12px">Sign in</a>
       <p style="margin:24px 0 0;font-size:13px;line-height:20px;color:#696e79">Button not working? Paste this into your browser:<br><span style="word-break:break-all">${link}</span></p>
       <p style="margin:16px 0 0;font-size:13px;line-height:20px;color:#696e79">If you didn't ask for this, ignore this email. Nobody can sign in without the link.</p>
     </td></tr>
