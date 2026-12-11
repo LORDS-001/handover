@@ -10,16 +10,22 @@ export function formatNaira(amount: number): string {
   return naira.format(amount);
 }
 
-/** RUSD base units (decimal string or bigint) → "15.00 RUSD". */
+/**
+ * The coin buyers pay with. Inlined into the browser bundle at build time, so set
+ * NEXT_PUBLIC_PAYMENT_ASSET before `next build`.
+ */
+export const ASSET: "CKB" | "RUSD" = process.env.NEXT_PUBLIC_PAYMENT_ASSET === "RUSD" ? "RUSD" : "CKB";
+
+/** Base units (decimal string or bigint) → "15.00 CKB" (or RUSD). Name kept from the RUSD-first design. */
 export function formatRusd(units: string | bigint, decimals: number, fractionDigits = 2): string {
   const value = typeof units === "bigint" ? units : BigInt(units);
   const base = BigInt(10) ** BigInt(decimals);
   const whole = value / base;
   const frac = (value % base).toString().padStart(decimals, "0").slice(0, fractionDigits).padEnd(fractionDigits, "0");
-  return `${whole.toLocaleString("en-US")}${fractionDigits ? "." + frac : ""} RUSD`;
+  return `${whole.toLocaleString("en-US")}${fractionDigits ? "." + frac : ""} ${ASSET}`;
 }
 
-/** [MOCK] Fixed-rate naira → RUSD base units. */
+/** [MOCK] Fixed-rate naira → base units of the payment asset. */
 export function nairaToRusdUnits(amountNaira: number, nairaPerRusd: number, decimals: number): bigint {
   const scale = BigInt(10) ** BigInt(decimals);
   // Work in kobo to avoid floating point on the integer side.

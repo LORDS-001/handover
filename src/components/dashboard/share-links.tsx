@@ -54,7 +54,7 @@ export function ShareLinks({ shop, products }: { shop: { name: string; slug: str
                 onClick={() => setSelected(p.id)}
                 className={cn(
                   "flex w-full items-center gap-3 rounded-stat border p-2.5 text-left transition-colors",
-                  selected === p.id ? "border-accent bg-accent-soft" : "border-transparent hover:bg-surface-2",
+                  selected === p.id ? "border-accent-ink bg-accent-soft" : "border-transparent hover:bg-surface-2",
                 )}
               >
                 <div className="photo-frame size-11 shrink-0 overflow-hidden rounded-[10px] bg-surface-2">

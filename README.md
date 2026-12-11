@@ -1,1 +1,135 @@
-# handover
+# Handover
+
+Buy from social-media sellers without the "send money first and hope" risk.
+
+The buyer pays on Handover. The payment is **locked on Fiber Network** in a hold invoice. The seller gets it only by scanning the buyer's code at the handover. If the handover doesn't happen, the lock expires and the money goes back to the buyer. Nobody, including Handover, can release it without the buyer's code.
+
+Built for the *Show Me the Use Case: Fiber Network Product Hackathon* (CKBoost).
+
+## How the lock works
+
+```
+Buyer's phone                    Handover server                   Fiber nodes
+─────────────                    ───────────────                   ───────────
+1. makes a random secret (R)
+   keeps it as a QR / 13-group code
+2. sends only hash H = sha256(R) ─▶ creates a HOLD invoice for H ──▶ platform node
+                                                                    (no preimage known)
+3. pays the invoice  ─────────────────────────────────────────────▶ buyer node → channel
+                                    invoice status: Received
+                                    = money locked, order "locked"
+4. at the meetup the seller scans
+   the buyer's code (R)  ─────────▶ checks sha256(R) == H,
+                                    settle_invoice(H, R)  ─────────▶ released to the seller
+   — or —
+   nobody scans before the hold ends:
+                                    watcher: cancel_invoice(H) ────▶ held payment fails back
+                                                                     to the buyer (refund)
+```
+
+The server never sees R until the seller scans it. It can't take the money early, and a seller can't get paid without meeting the buyer.
+
+The code is `src/lib/orders/service.ts` (the state machine), `src/lib/escrow.ts` (Fiber calls), `src/lib/fiber/` (JSON-RPC client) and `src/lib/orders/watcher.ts` (refunds lapsed holds).
+
+## What's real and what's simulated
+
+| Part | Status |
+|---|---|
+| Hold-invoice lock, release with the buyer's code, refund on expiry | **Real** with `ESCROW_MODE=fiber` (Fiber testnet, paid in CKB). `ESCROW_MODE=simulated` runs the same state machine against an in-database stand-in, and the UI then marks payments "Preview". |
+| Buyer wallet | **Hosted demo wallet.** Buyers pay from a Fiber node run by the server ("Pay from the demo wallet"). Paying from a buyer's own Fiber wallet isn't built yet. |
+| Naira prices | **Fixed demo rate** (`NAIRA_PER_RUSD`, naira per CKB). Not a market price. |
+| Seller cash-out | **Preview.** Earnings show in the wallet, but withdrawing isn't built. |
+| Following shops | Stored in the buyer's browser (buyers don't have accounts). |
+| Sign-in, shops, products, photos, orders, link previews | Real. |
+
+Payments run in **CKB**. RUSD is supported in code (`NEXT_PUBLIC_PAYMENT_ASSET=RUSD` plus the RUSD type script), but it isn't tested.
+
+## Features
+
+- **Sellers:**
+  - Email sign-in links (no passwords).
+  - Shop setup in about a minute.
+  - Products with up to 4 photos.
+  - An orders dashboard.
+  - A scanner (camera QR or typed code).
+  - A track record (completed orders, repeat buyers).
+  - Share links with `?ref=` source tracking.
+- **Buyers:** product and shop pages, protected checkout, and an order page with the handover code and QR. There is a recovery copy of the code, and they get a refund if the seller never shows.
+- **Link previews:** product and shop links show a card with photo, price and track record in WhatsApp, Instagram and X.
+- **Safety details:**
+  - Sign-in tokens and sessions are stored only as SHA-256 hashes.
+  - Rate limits on sign-in emails and on code attempts.
+  - Same-origin checks on every write.
+  - Photos are re-encoded on the server, which strips phone GPS data.
+  - Sellers can only touch their own products and photos.
+  - Fiber RPC listens on localhost only.
+
+## Run it locally
+
+Needs Node 22+.
+
+```bash
+npm install
+cp .env.example .env.local          # defaults run in simulated mode
+npm run seed:demo                   # optional: 5 demo shops, 24 products, order history
+npm run dev                         # http://localhost:3000
+```
+
+Without SMTP settings, the sign-in page shows the link on screen in development. Set `DEMO_SIGNIN=1` to get a "Look around the demo shop" button.
+
+Checks:
+
+```bash
+npm test            # unit tests (orders, escrow, sign-in, listings, photo processing)
+npm run typecheck
+npm run lint
+```
+
+## Deploy (Ubuntu server with Fiber nodes)
+
+One script sets up everything on a fresh Ubuntu 22.04/24.04 server, x86_64 or ARM64 (for example Oracle Cloud's free Ampere VM):
+
+- Node.js and the app, run as a systemd service.
+- Caddy with automatic HTTPS. With no domain, it uses a free `<ip>.sslip.io` name.
+- Two Fiber testnet nodes:
+  - **platform**, which receives the locked payments;
+  - **buyer**, the hosted demo wallet.
+- Firewall rules.
+
+```bash
+sudo git clone -b backend https://github.com/LORDS-001/handover /opt/handover
+cd /opt/handover && sudo bash deploy/setup-server.sh
+```
+
+Then:
+
+1. Put SMTP details in `/etc/handover/handover.env` (Gmail app password, Resend, Brevo; see `.env.example`). Run the script again.
+2. Get the two funding addresses with `node deploy/fiber.mjs status`, then claim testnet CKB for each at <https://faucet.nervos.org>.
+3. Run `node deploy/fiber.mjs open-channel 1000`. The buyer node opens a channel to the platform node.
+4. Run `node deploy/fiber.mjs test-hold`. This does a real lock then release, and a lock then refund.
+5. If both pass, set `ESCROW_MODE=fiber` in `/etc/handover/handover.env` and run the script again.
+
+The script is safe to rerun. It keeps keys, settings and data. **Back up** `/var/lib/fiber/*/ckb`, `/etc/handover` and `/var/lib/handover`.
+
+The Fiber version defaults to `v0.11.0-rc2`, because v0.10.1 can't cancel an invoice once it has been paid, so held payments couldn't be refunded early. Override it with `FNN_VERSION=`.
+
+## Configuration
+
+All settings are in `src/lib/config.ts` and documented in `.env.example`. The main ones:
+
+| Setting | Default | |
+|---|---|---|
+| `ESCROW_MODE` | `simulated` | `fiber` for real hold invoices |
+| `NEXT_PUBLIC_PAYMENT_ASSET` | `CKB` | Read at build time |
+| `FIBER_SELLER_RPC_URL` / `FIBER_BUYER_RPC_URL` | `127.0.0.1:8227` / `:8237` | Platform and demo-wallet nodes |
+| `ORDER_HOLD_HOURS` | `12` | How long money stays locked waiting for the handover |
+| `INVOICE_FINAL_EXPIRY_HOURS` | `24` (server: `20`) | Must exceed the hold by 2h+, so we refund before the payment lock itself runs out |
+| `APP_URL` | — | Public address; sign-in links use it. Required in production |
+| `SMTP_*`, `EMAIL_FROM` | — | Any SMTP provider |
+| `DATABASE_PATH`, `UPLOADS_DIR` | `./data/...` | Keep both on persistent disk |
+
+## Stack
+
+Next.js 16 (App Router, Cache Components), React 19, Tailwind 4, SQLite (better-sqlite3), sharp, nodemailer, and Fiber Network Node (`fnn`) over JSON-RPC. No external services are needed beyond SMTP and a CKB testnet RPC.
+
+Product photos in the demo data are from Unsplash; see `public/images/CREDITS.md`. The share-card font is Noto Sans (OFL); see `src/server/og/FONTS.md`.

@@ -2,7 +2,7 @@ import { Home, Shirt, Smartphone, Sparkles, UtensilsCrossed, type LucideIcon } f
 import { cn } from "@/lib/cn";
 
 const ART: Record<string, { Icon: LucideIcon; tint: string; ink: string }> = {
-  fashion: { Icon: Shirt, tint: "from-accent-soft to-surface-2", ink: "text-accent" },
+  fashion: { Icon: Shirt, tint: "from-accent-soft to-surface-2", ink: "text-accent-ink" },
   gadgets: { Icon: Smartphone, tint: "from-surface-2 to-border", ink: "text-text-2" },
   food: { Icon: UtensilsCrossed, tint: "from-warning-soft to-surface-2", ink: "text-warning" },
   beauty: { Icon: Sparkles, tint: "from-danger-soft to-surface-2", ink: "text-danger" },

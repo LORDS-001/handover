@@ -41,7 +41,7 @@ export class FiberEscrow implements Escrow {
 
     this.seller = new FiberClient({ url: config.FIBER_SELLER_RPC_URL, token: config.FIBER_RPC_TOKEN, onCall: onCall("seller") });
     this.buyer = new FiberClient({ url: config.FIBER_BUYER_RPC_URL, token: config.FIBER_RPC_TOKEN, onCall: onCall("buyer") });
-    if (config.RUSD_CODE_HASH && config.RUSD_ARGS) {
+    if (config.NEXT_PUBLIC_PAYMENT_ASSET === "RUSD" && config.RUSD_CODE_HASH && config.RUSD_ARGS) {
       this.udt = { code_hash: config.RUSD_CODE_HASH as `0x${string}`, hash_type: config.RUSD_HASH_TYPE, args: config.RUSD_ARGS as `0x${string}` };
     }
   }

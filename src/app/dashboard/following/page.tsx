@@ -24,7 +24,7 @@ export default async function FollowingPage() {
         <div className="flex flex-col items-center gap-2 rounded-card border border-dashed border-border px-6 py-16 text-center">
           <Compass size={28} strokeWidth={1.5} className="text-text-3" aria-hidden />
           <p className="font-medium">You&apos;re not following anyone yet</p>
-          <Link href="/discover" className="text-small font-medium text-accent hover:underline">Discover shops</Link>
+          <Link href="/discover" className="text-small font-medium text-accent-ink hover:underline">Discover shops</Link>
         </div>
       ) : (
         <>
@@ -38,7 +38,7 @@ export default async function FollowingPage() {
                     <span className="min-w-0">
                       <span className="flex items-center gap-1 text-body font-bold">
                         <span className="truncate">{s.name}</span>
-                        {s.verified && <BadgeCheck size={15} className="shrink-0 text-accent" aria-label="Verified seller" />}
+                        {s.verified && <BadgeCheck size={15} className="shrink-0 text-accent-ink" aria-label="Verified seller" />}
                       </span>
                       <span className="num block text-caption text-text-2">{s.completedOrders} completed orders</span>
                     </span>

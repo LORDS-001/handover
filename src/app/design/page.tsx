@@ -136,7 +136,7 @@ export default function DesignPage() {
       </section>
 
       <Card className="flex flex-col items-center gap-4 text-center">
-        <span className="grid size-16 animate-padlock place-items-center rounded-full bg-accent-soft text-accent">
+        <span className="grid size-16 animate-padlock place-items-center rounded-full bg-accent-soft text-accent-ink">
           <Lock size={28} strokeWidth={1.75} aria-hidden />
         </span>
         <StatusChip state="locked" />

@@ -29,41 +29,6 @@ export function loadCode(orderId: string): `0x${string}` | null {
   return read()[orderId]?.code ?? null;
 }
 
-/* [PREVIEW] Orders made in the simulated checkout aren't on the server yet, so
-   the order page reads them from this browser. Removed when checkout is wired. */
-const PREVIEW_KEY = "handover.previewOrders";
-
-export interface PreviewOrder {
-  id: string;
-  amountNaira: number;
-  item: string;
-  sellerName: string;
-  sellerSlug: string;
-  productId: string;
-  category: string;
-  imageUrl: string | null;
-  lockedAt: number;
-  expiresAt: number;
-  paymentHash: string;
-}
-
-export function savePreviewOrder(order: PreviewOrder) {
-  try {
-    const all = JSON.parse(localStorage.getItem(PREVIEW_KEY) ?? "{}");
-    localStorage.setItem(PREVIEW_KEY, JSON.stringify({ ...all, [order.id]: order }));
-  } catch {
-    /* ignore */
-  }
-}
-
-export function loadPreviewOrder(id: string): PreviewOrder | null {
-  try {
-    return JSON.parse(localStorage.getItem(PREVIEW_KEY) ?? "{}")[id] ?? null;
-  } catch {
-    return null;
-  }
-}
-
 /** What the seller's camera reads: version, order id, preimage. */
 export function qrPayload(orderId: string, code: `0x${string}`) {
   return `HO1.${orderId}.${code.slice(2)}`;

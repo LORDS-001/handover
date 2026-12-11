@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: { default: "Dashboard", template: "%s
 /** Orders waiting for handover. Streams in; the shell renders without it. */
 async function OrdersBadge() {
   const db = await database();
-  const seller = currentSeller(db);
+  const seller = await currentSeller();
   if (!seller) return null;
   const { awaitingHandover } = attentionCounts(db, seller.id);
   return (
