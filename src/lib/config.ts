@@ -5,6 +5,29 @@ const hex = z.string().regex(/^0x[0-9a-fA-F]*$/);
 const schema = z.object({
   DATABASE_PATH: z.string().default("./data/handover.db"),
 
+  /**
+   * fiber: real hold invoices on our Fiber nodes (the product).
+   * simulated: an in-database stand-in so the app runs without nodes. The UI marks it "Preview".
+   */
+  ESCROW_MODE: z.enum(["fiber", "simulated"]).default("simulated"),
+
+  /**
+   * Public address of the app, e.g. https://handover.example. Sign-in links are built from
+   * this, never from the request's Host header. Required in production.
+   */
+  APP_URL: z.string().url().optional(),
+
+  /** Outgoing email (sign-in links). Any SMTP service: Gmail app password, Brevo, Resend, etc. */
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().int().positive().default(587),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
+  /** "Handover <hello@your-domain>". Defaults to SMTP_USER. */
+  EMAIL_FROM: z.string().optional(),
+
+  /** 1 shows "Try the demo shop" on the sign-in page (signs in as the seeded demo seller). */
+  DEMO_SIGNIN: z.enum(["0", "1"]).default("0"),
+
   /** Seller-side node: creates, settles and cancels hold invoices. */
   FIBER_SELLER_RPC_URL: z.string().url().default("http://127.0.0.1:8227"),
   /** Buyer-side node: pays invoices from the demo wallet. */

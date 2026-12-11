@@ -8,7 +8,7 @@ export const metadata = { title: "Scan code" };
 
 export default async function ScanPage({ searchParams }: { searchParams: Promise<{ order?: string }> }) {
   const { order } = await searchParams;
-  const { db, seller } = await sellerContext();
+  const { db, seller, simulated } = await sellerContext();
   if (!seller) return <NoShop />;
 
   const queue = handoverQueue(db, seller.id).map((o) => ({
@@ -25,7 +25,7 @@ export default async function ScanPage({ searchParams }: { searchParams: Promise
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Scan code" description="Scan only after the buyer has checked the item. The money is released the moment the code matches." />
-      <Scanner queue={queue} preselect={order?.toUpperCase()} />
+      <Scanner queue={queue} preselect={order?.toUpperCase()} simulated={simulated} />
     </div>
   );
 }

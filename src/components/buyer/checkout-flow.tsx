@@ -2,16 +2,19 @@
 
 import { ArrowLeft, Check, KeyRound, Loader2, Lock, Plus, RotateCcw, ScanLine, Wallet } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PreviewBadge } from "@/components/ui/preview-badge";
 import { ProductImage } from "@/components/ui/product-image";
 import { useToast } from "@/components/ui/toast";
-import { saveCode, savePreviewOrder } from "@/lib/buyer-codes";
+import { saveCode } from "@/lib/buyer-codes";
+import { api, ApiCallError, errorMessage } from "@/lib/client/api";
+import { readRef } from "@/lib/client/ref-source";
 import { cn } from "@/lib/cn";
-import { newOrderId } from "@/lib/ids";
 import { formatNaira, formatRusd } from "@/lib/money";
+import type { BuyerOrderView } from "@/lib/orders/buyer-view";
 import { generatePreimage, paymentHashFor } from "@/lib/secret";
 import { LockedPanel, type LockedOrder } from "./locked-panel";
 
@@ -28,7 +31,7 @@ export interface CheckoutProduct {
 type Step = "review" | "pay" | "paying" | "locked";
 
 const WALLET_KEY = "handover.demoWallet";
-const HOLD_HOURS = 12;
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function useDemoWallet(decimals: number) {
   const start = BigInt(250) * BigInt(10) ** BigInt(decimals);
@@ -57,54 +60,105 @@ const STEPS = ["Review", "Pay", "Locked"];
 
 /**
  * Buyer checkout (PRD B1-B4). Guest checkout, no account.
- * REAL: the code is generated in this browser and only its hash would be sent.
- * [PREVIEW]: the demo wallet and the payment itself are simulated here.
+ * The code is generated in this browser and saved here; only its hash is sent.
+ * [MOCK] The demo wallet balance and top-up are test funds kept in this browser.
+ * When `simulated`, the payment rail itself is the in-database stand-in.
  */
-export function CheckoutFlow({ product, rusdDecimals }: { product: CheckoutProduct; rusdDecimals: number }) {
+export function CheckoutFlow({
+  product,
+  rusdDecimals,
+  holdHours,
+  simulated,
+}: {
+  product: CheckoutProduct;
+  rusdDecimals: number;
+  holdHours: number;
+  simulated: boolean;
+}) {
   const toast = useToast();
+  const router = useRouter();
   const [step, setStep] = useState<Step>("review");
   const [contact, setContact] = useState("");
-  const [secret, setSecret] = useState<{ code: `0x${string}`; hash: string } | null>(null);
+  const [orderId, setOrderId] = useState<string | null>(null);
   const [order, setOrder] = useState<LockedOrder | null>(null);
   const [payingNote, setPayingNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [soldOut, setSoldOut] = useState(false);
   const [balance, setBalance] = useDemoWallet(rusdDecimals);
 
   const price = BigInt(product.priceRusd);
   const enough = balance >= price;
   const stepIndex = step === "review" ? 0 : step === "locked" ? 2 : 1;
 
+  /** B1, B2: start the order, make the code here, save it, and send only its hash. */
   const toPay = async () => {
-    // B2: create the secret before paying. Only the hash would leave this browser.
-    const code = generatePreimage();
-    setSecret({ code, hash: await paymentHashFor(code) });
-    setStep("pay");
+    setBusy(true);
+    setError(null);
+    let id: string | null = null;
+    try {
+      const code = generatePreimage();
+      const hash = await paymentHashFor(code);
+      ({
+        order: { id },
+      } = await api<{ order: BuyerOrderView }>("/api/orders", {
+        productId: product.id,
+        buyerContact: contact.trim() || undefined,
+        source: readRef(),
+      }));
+      saveCode(id, code); // on this device before any money moves
+      await api(`/api/orders/${id}/commit`, { paymentHash: hash });
+      setOrderId(id);
+      setStep("pay");
+    } catch (e) {
+      if (e instanceof ApiCallError && e.code === "out_of_stock") setSoldOut(true);
+      else setError(errorMessage(e));
+      // A failed start leaves nothing to resume; the next attempt opens a fresh order.
+      if (id) void api(`/api/orders/${id}/cancel`, {}).catch(() => undefined);
+    } finally {
+      setBusy(false);
+    }
   };
 
+  /** B4: pay from the demo wallet, then wait for the seller's node to report the payment as held. */
   const pay = async () => {
-    if (!secret) return;
+    if (!orderId) return;
     setStep("paying");
-    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    setError(null);
     setPayingNote("Sending your payment");
-    await wait(900);
-    setPayingNote("Locking your money");
-    await wait(900);
-    const id = newOrderId();
-    const now = Date.now();
-    saveCode(id, secret.code);
-    setBalance(balance - price);
-    const locked = {
-      id,
-      amountNaira: product.priceNaira,
-      item: product.title,
-      sellerName: product.seller.name,
-      lockedAt: now,
-      expiresAt: now + HOLD_HOURS * 3_600_000,
-      paymentHash: secret.hash,
-    };
-    savePreviewOrder({ ...locked, sellerSlug: product.seller.slug, productId: product.id, category: product.category, imageUrl: product.imageUrl });
-    setOrder(locked);
-    setStep("locked");
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    try {
+      let { order: o } = await api<{ order: BuyerOrderView }>(`/api/orders/${orderId}/pay`, {});
+      setPayingNote("Locking your money");
+      const until = Date.now() + 45_000;
+      while (o.state === "awaiting_payment" && Date.now() < until) {
+        await wait(1500);
+        ({ order: o } = await api<{ order: BuyerOrderView }>(`/api/orders/${orderId}`));
+      }
+      if (o.state === "locked") {
+        setBalance(balance - price);
+        setOrder({
+          id: o.id,
+          amountNaira: o.amountNaira,
+          item: o.product.title,
+          sellerName: o.seller.name,
+          lockedAt: o.lockedAt ?? Date.now(),
+          expiresAt: o.expiresAt ?? Date.now() + holdHours * 3_600_000,
+          paymentHash: o.paymentHash,
+        });
+        setStep("locked");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      } else if (o.state === "awaiting_payment") {
+        // Still on its way. The order page keeps watching and shows the lock when it lands.
+        router.push(`/o/${o.id}`);
+      } else {
+        setOrderId(null);
+        setStep("review");
+        setError("The payment didn't go through, so the order was closed. Nothing was charged. You can try again.");
+      }
+    } catch (e) {
+      setStep("pay");
+      setError(errorMessage(e));
+    }
   };
 
   return (
@@ -118,7 +172,7 @@ export function CheckoutFlow({ product, rusdDecimals }: { product: CheckoutProdu
         ) : (
           <span />
         )}
-        <PreviewBadge label="Preview: payment is simulated" />
+        {simulated && <PreviewBadge label="Preview: payment is simulated" />}
       </div>
 
       <ol className="grid grid-cols-3 gap-2" aria-label="Checkout progress">
@@ -156,7 +210,7 @@ export function CheckoutFlow({ product, rusdDecimals }: { product: CheckoutProdu
             {[
               { Icon: Lock, t: "It's locked, not sent", d: `${product.seller.name} can see it's there but can't take it.` },
               { Icon: ScanLine, t: "Released when you show your code", d: "Only after you've checked the item." },
-              { Icon: RotateCcw, t: "Returned if the handover doesn't happen", d: `Automatically, within ${HOLD_HOURS} hours.` },
+              { Icon: RotateCcw, t: "Returned if the handover doesn't happen", d: `Automatically, within ${holdHours} hours.` },
             ].map(({ Icon, t, d }) => (
               <li key={t} className="flex gap-3">
                 <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent-soft text-accent">
@@ -177,9 +231,26 @@ export function CheckoutFlow({ product, rusdDecimals }: { product: CheckoutProdu
             onChange={(e) => setContact(e.target.value)}
             autoComplete="email"
           />
-          <Button size="lg" block onClick={toPay} icon={<Lock size={18} strokeWidth={2} aria-hidden />}>
-            Continue to payment
-          </Button>
+          {soldOut ? (
+            <div className="flex flex-col gap-1 rounded-stat bg-surface-2 p-4 text-center" role="alert">
+              <p className="text-body font-medium">This item just sold out</p>
+              <p className="text-small text-text-2">
+                Nothing was charged.{" "}
+                <Link href={`/s/${product.seller.slug}`} className="font-medium text-accent hover:underline">
+                  See what else {product.seller.name} has
+                </Link>
+              </p>
+            </div>
+          ) : (
+            <Button size="lg" block loading={busy} onClick={toPay} icon={<Lock size={18} strokeWidth={2} aria-hidden />}>
+              Continue to payment
+            </Button>
+          )}
+          {error && (
+            <p className="text-small text-danger" role="alert">
+              {error}
+            </p>
+          )}
         </section>
       )}
 
@@ -242,6 +313,11 @@ export function CheckoutFlow({ product, rusdDecimals }: { product: CheckoutProdu
             <Button size="lg" block disabled={!enough} onClick={pay} icon={<Lock size={18} strokeWidth={2} aria-hidden />}>
               Pay {formatNaira(product.priceNaira)} with protection
             </Button>
+          )}
+          {error && (
+            <p className="text-small text-danger" role="alert">
+              {error}
+            </p>
           )}
           <p className="text-center text-caption text-text-3">Test funds only. Nothing is charged.</p>
         </section>

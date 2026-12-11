@@ -103,4 +103,48 @@ export const migrations: string[] = [
   ALTER TABLE sellers ADD COLUMN cover_url TEXT;
   CREATE INDEX orders_buyer ON orders(seller_id, buyer_contact) WHERE state = 'completed';
   `,
+
+  /* 4: [SIMULATED] stand-in for the seller node's hold invoices when ESCROW_MODE=simulated.
+        Unused with real Fiber nodes. Shared by the web server and the watcher. */ `
+  CREATE TABLE sim_invoices (
+    payment_hash TEXT PRIMARY KEY,
+    amount       TEXT NOT NULL,
+    status       TEXT NOT NULL CHECK (status IN ('Open', 'Received', 'Paid', 'Cancelled', 'Expired')),
+    created_at   INTEGER NOT NULL,
+    expires_at   INTEGER NOT NULL,
+    updated_at   INTEGER NOT NULL
+  );
+  `,
+
+  /* 5: email sign-in (PRD S1). Tokens and session ids are stored as SHA-256 hashes only. */ `
+  CREATE TABLE login_tokens (
+    token_hash TEXT PRIMARY KEY,
+    email      TEXT NOT NULL,
+    name       TEXT,
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL,
+    used_at    INTEGER
+  );
+  CREATE INDEX login_tokens_email ON login_tokens(email, created_at);
+
+  CREATE TABLE sessions (
+    id_hash      TEXT PRIMARY KEY,
+    email        TEXT NOT NULL,
+    created_at   INTEGER NOT NULL,
+    expires_at   INTEGER NOT NULL,
+    last_seen_at INTEGER NOT NULL
+  );
+  CREATE INDEX sessions_email ON sessions(email);
+
+  /* One row per sign-in email requested, for rate limits (by email and by client address). */
+  CREATE TABLE auth_requests (
+    key        TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX auth_requests_key ON auth_requests(key, created_at);
+
+  ALTER TABLE sellers ADD COLUMN owner_name TEXT;
+  ALTER TABLE sellers ADD COLUMN category TEXT
+    CHECK (category IS NULL OR category IN ('fashion', 'gadgets', 'food', 'beauty', 'home'));
+  `,
 ];
