@@ -1,0 +1,292 @@
+import type { Config } from "../config";
+import type { DB } from "../db";
+import type { Escrow } from "../escrow";
+import type { Hash256 } from "../fiber/types";
+import { newOrderId } from "../ids";
+import { isHash256, parseCode, paymentHashFor } from "../secret";
+import { canTransition, releasesStock, type OrderState } from "./state";
+
+export const ORDER_SOURCES = ["whatsapp", "instagram", "x", "direct"] as const;
+export type OrderSource = (typeof ORDER_SOURCES)[number];
+
+export interface OrderRow {
+  id: string;
+  source: OrderSource;
+  product_id: string;
+  seller_id: string;
+  buyer_contact: string | null;
+  payment_hash: Hash256 | null;
+  state: OrderState;
+  amount_naira: number;
+  amount_rusd: string;
+  invoice_address: string | null;
+  stock_reserved: 0 | 1;
+  created_at: number;
+  payment_due_at: number | null;
+  expires_at: number | null;
+  locked_at: number | null;
+  completed_at: number | null;
+  closed_at: number | null;
+}
+
+export type OrderErrorCode =
+  | "not_found"
+  | "forbidden"
+  | "out_of_stock"
+  | "invalid_hash"
+  | "hash_in_use"
+  | "bad_state"
+  | "wrong_code"
+  | "too_many_attempts"
+  | "expired"
+  | "settling";
+
+export class OrderError extends Error {
+  constructor(public readonly code: OrderErrorCode, message: string) {
+    super(message);
+    this.name = "OrderError";
+  }
+}
+
+type Policy = Pick<
+  Config,
+  "PAYMENT_WINDOW_MINUTES" | "ORDER_HOLD_HOURS" | "CODE_ATTEMPT_LIMIT" | "CODE_ATTEMPT_WINDOW_MINUTES"
+>;
+
+export class OrderService {
+  constructor(
+    private readonly db: DB,
+    private readonly escrow: Escrow,
+    private readonly policy: Policy,
+    private readonly now: () => number = Date.now,
+  ) {}
+
+  get(id: string): OrderRow {
+    const row = this.db.prepare("SELECT * FROM orders WHERE id = ?").get(id) as OrderRow | undefined;
+    if (!row) throw new OrderError("not_found", "Order not found");
+    return row;
+  }
+
+  events(id: string) {
+    return this.db
+      .prepare("SELECT type, payload_json, created_at FROM events WHERE order_id = ? ORDER BY id")
+      .all(id) as { type: string; payload_json: string; created_at: number }[];
+  }
+
+  private log(orderId: string, type: string, payload: Record<string, unknown> = {}) {
+    this.db
+      .prepare("INSERT INTO events (order_id, type, payload_json, created_at) VALUES (?, ?, ?, ?)")
+      .run(orderId, type, JSON.stringify(payload), this.now());
+  }
+
+  /**
+   * Compare-and-set state change with its stock side effect and event, in one
+   * transaction. Returns false if another worker already moved the order.
+   */
+  private transition(order: OrderRow, to: OrderState, fields: Partial<OrderRow> = {}, payload = {}): boolean {
+    if (!canTransition(order.state, to)) {
+      throw new OrderError("bad_state", `Can't move an order from ${order.state} to ${to}`);
+    }
+    return this.db.transaction(() => {
+      const sets = ["state = @to", ...Object.keys(fields).map((k) => `${k} = @${k}`)];
+      const restock = releasesStock(to) && order.stock_reserved === 1;
+      if (restock) sets.push("stock_reserved = 0");
+      const res = this.db
+        .prepare(`UPDATE orders SET ${sets.join(", ")} WHERE id = @id AND state = @from`)
+        .run({ ...fields, id: order.id, from: order.state, to });
+      if (res.changes === 0) return false;
+      if (restock) {
+        this.db.prepare("UPDATE products SET stock = stock + 1 WHERE id = ?").run(order.product_id);
+      }
+      this.log(order.id, to, { from: order.state, ...payload });
+      return true;
+    })();
+  }
+
+  /** Buyer opens checkout (B1: guest, no account). */
+  start(input: { productId: string; buyerContact?: string; source?: OrderSource }): OrderRow {
+    const product = this.db
+      .prepare("SELECT id, seller_id, price_naira, price_rusd, stock, status FROM products WHERE id = ?")
+      .get(input.productId) as
+      | { id: string; seller_id: string; price_naira: number; price_rusd: string; stock: number; status: string }
+      | undefined;
+    if (!product || product.status !== "active") throw new OrderError("not_found", "Product not available");
+    if (product.stock < 1) throw new OrderError("out_of_stock", "Sold out");
+
+    const id = newOrderId();
+    this.db
+      .prepare(
+        `INSERT INTO orders (id, product_id, seller_id, buyer_contact, state, amount_naira, amount_rusd, created_at, source)
+         VALUES (?, ?, ?, ?, 'created', ?, ?, ?, ?)`,
+      )
+      .run(
+        id,
+        product.id,
+        product.seller_id,
+        input.buyerContact ?? null,
+        product.price_naira,
+        product.price_rusd,
+        this.now(),
+        input.source ?? "direct",
+      );
+    this.log(id, "created");
+    return this.get(id);
+  }
+
+  /**
+   * Buyer registers the hash of the code their browser generated (B2, Y1).
+   * Reserves stock atomically (Y5), then asks the seller node for a hold invoice.
+   */
+  async commit(orderId: string, paymentHash: string): Promise<OrderRow> {
+    const hash = paymentHash.toLowerCase();
+    if (!isHash256(hash)) throw new OrderError("invalid_hash", "Payment hash must be 32 bytes of 0x hex");
+    const order = this.get(orderId);
+    if (order.state !== "created") throw new OrderError("bad_state", "Order already has a payment");
+
+    const now = this.now();
+    const reserved = this.db.transaction(() => {
+      const taken = this.db
+        .prepare("UPDATE products SET stock = stock - 1 WHERE id = ? AND stock > 0 AND status = 'active'")
+        .run(order.product_id);
+      if (taken.changes === 0) return false;
+      try {
+        const res = this.db
+          .prepare(
+            `UPDATE orders SET state = 'awaiting_payment', payment_hash = ?, stock_reserved = 1, payment_due_at = ?
+             WHERE id = ? AND state = 'created'`,
+          )
+          .run(hash, now + this.policy.PAYMENT_WINDOW_MINUTES * 60_000, orderId);
+        if (res.changes === 0) throw new OrderError("bad_state", "Order already has a payment");
+      } catch (e) {
+        if (e instanceof Error && /UNIQUE/.test(e.message)) {
+          throw new OrderError("hash_in_use", "That code is already used by another order");
+        }
+        throw e;
+      }
+      this.log(orderId, "awaiting_payment", { from: "created", payment_hash: hash });
+      return true;
+    })();
+    if (!reserved) {
+      this.transition(order, "cancelled", { closed_at: now }, { reason: "out_of_stock" });
+      throw new OrderError("out_of_stock", "Sold out");
+    }
+
+    try {
+      const { invoiceAddress } = await this.escrow.createHold({
+        paymentHash: hash as Hash256,
+        amount: BigInt(order.amount_rusd),
+        description: `Handover order ${orderId}`,
+        expirySeconds: this.policy.PAYMENT_WINDOW_MINUTES * 60,
+      });
+      this.db.prepare("UPDATE orders SET invoice_address = ? WHERE id = ?").run(invoiceAddress, orderId);
+      this.log(orderId, "invoice_created", { invoice_address: invoiceAddress });
+    } catch (error) {
+      this.transition(this.get(orderId), "cancelled", { closed_at: this.now() }, { reason: "invoice_failed", error: String(error) });
+      throw error;
+    }
+    return this.get(orderId);
+  }
+
+  /** [MOCK wallet] Pay through the hosted buyer node, then pick up the lock. */
+  async payFromDemoWallet(orderId: string): Promise<OrderRow> {
+    const order = this.get(orderId);
+    if (order.state !== "awaiting_payment" || !order.invoice_address) {
+      throw new OrderError("bad_state", "Order isn't waiting for payment");
+    }
+    if (this.now() > (order.payment_due_at ?? 0)) throw new OrderError("expired", "Payment window has closed");
+    const result = await this.escrow.payFromDemoWallet(order.invoice_address);
+    this.log(orderId, "payment_sent", { status: result.status, error: result.error });
+    return this.reconcile(orderId);
+  }
+
+  /**
+   * Bring one order in line with the invoice state on the seller node.
+   * Called by the watcher (Y2, Y4), on status polls, and on startup.
+   */
+  async reconcile(orderId: string): Promise<OrderRow> {
+    const order = this.get(orderId);
+    if (!order.payment_hash || (order.state !== "awaiting_payment" && order.state !== "locked")) return order;
+    const hash = order.payment_hash;
+    const now = this.now();
+    const status = await this.escrow.status(hash);
+
+    if (order.state === "awaiting_payment") {
+      if (status === "Received") {
+        this.transition(order, "locked", { locked_at: now, expires_at: now + this.policy.ORDER_HOLD_HOURS * 3_600_000 });
+      } else if (status === "Cancelled" || status === "Expired" || now > (order.payment_due_at ?? 0)) {
+        if (status === "Open") await this.escrow.cancel(hash);
+        this.transition(order, "cancelled", { closed_at: now }, { reason: "not_paid", invoice: status });
+      }
+      return this.get(orderId);
+    }
+
+    // locked
+    if (status === "Paid") {
+      // Settled but we crashed before recording it.
+      this.transition(order, "completed", { completed_at: now }, { reason: "reconciled" });
+    } else if (status === "Cancelled") {
+      this.transition(order, "expired_refunded", { closed_at: now }, { reason: "cancelled_on_node" });
+    } else if (now >= (order.expires_at ?? Infinity)) {
+      // Fail the held TLC back to the buyer before the TLC itself times out.
+      await this.escrow.cancel(hash);
+      this.transition(order, "expired_refunded", { closed_at: now }, { reason: "hold_expired" });
+    }
+    return this.get(orderId);
+  }
+
+  /** Seller submits the buyer's code at handover (S5, Y3, Y7). */
+  async complete(input: { orderId: string; sellerId: string; code: string }): Promise<OrderRow> {
+    const order = this.get(input.orderId);
+    if (order.seller_id !== input.sellerId) throw new OrderError("forbidden", "Not your order");
+    if (order.state === "completed") return order;
+    if (order.state !== "locked" || !order.payment_hash) {
+      throw new OrderError("bad_state", "This order isn't locked");
+    }
+    if (this.now() >= (order.expires_at ?? 0)) throw new OrderError("expired", "This order has expired and is being refunded");
+
+    const since = this.now() - this.policy.CODE_ATTEMPT_WINDOW_MINUTES * 60_000;
+    const { n } = this.db
+      .prepare("SELECT COUNT(*) AS n FROM events WHERE order_id = ? AND type = 'code_rejected' AND created_at >= ?")
+      .get(order.id, since) as { n: number };
+    if (n >= this.policy.CODE_ATTEMPT_LIMIT) {
+      throw new OrderError("too_many_attempts", "Too many wrong codes. Try again in a few minutes.");
+    }
+
+    const preimage = parseCode(input.code);
+    if (!preimage || (await paymentHashFor(preimage)) !== order.payment_hash) {
+      this.log(order.id, "code_rejected");
+      throw new OrderError("wrong_code", "That code doesn't match this order");
+    }
+
+    this.log(order.id, "code_accepted");
+    try {
+      await this.escrow.settle(order.payment_hash, preimage as Hash256);
+    } catch (error) {
+      this.log(order.id, "settle_failed", { error: String(error) });
+      throw new OrderError("settling", "Code accepted. Payment is still settling — try again in a moment.");
+    }
+    this.transition(order, "completed", { completed_at: this.now() });
+    return this.get(order.id);
+  }
+
+  /** Buyer backs out before paying. */
+  async cancel(orderId: string): Promise<OrderRow> {
+    const order = this.get(orderId);
+    if (order.state === "awaiting_payment" && order.payment_hash) {
+      const status = await this.escrow.status(order.payment_hash);
+      if (status === "Received") return this.reconcile(orderId); // they paid after all
+      if (status === "Open") await this.escrow.cancel(order.payment_hash);
+    }
+    if (!this.transition(order, "cancelled", { closed_at: this.now() }, { reason: "buyer_cancelled" })) {
+      throw new OrderError("bad_state", "Order changed while cancelling");
+    }
+    return this.get(orderId);
+  }
+
+  /** Orders the watcher should look at. */
+  openOrderIds(): string[] {
+    return (
+      this.db.prepare("SELECT id FROM orders WHERE state IN ('awaiting_payment', 'locked')").all() as { id: string }[]
+    ).map((r) => r.id);
+  }
+}

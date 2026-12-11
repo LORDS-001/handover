@@ -1,0 +1,18 @@
+/** Display times in Lagos (UTC+1), the launch market. Safe on server and client. */
+const fmt = (opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Lagos", ...opts });
+
+const DATE_TIME = fmt({ day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
+const DATE = fmt({ day: "numeric", month: "short", year: "numeric" });
+
+export const formatDateTime = (ms: number) => DATE_TIME.format(ms);
+export const formatDate = (ms: number) => DATE.format(ms);
+
+/** "3h 20m", "2d 4h", "45m" — for elapsed or remaining spans. */
+export function formatSpan(ms: number) {
+  const m = Math.max(0, Math.round(ms / 60_000));
+  if (m < 60) return `${m}m`;
+  const h = Math.floor(m / 60);
+  if (h < 48) return m % 60 ? `${h}h ${m % 60}m` : `${h}h`;
+  const d = Math.floor(h / 24);
+  return h % 24 ? `${d}d ${h % 24}h` : `${d}d`;
+}
