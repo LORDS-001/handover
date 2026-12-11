@@ -7,27 +7,19 @@ import { Button } from "@/components/ui/button";
 import { StatusChip } from "@/components/ui/chips";
 import { PreviewBadge } from "@/components/ui/preview-badge";
 import { ProductImage } from "@/components/ui/product-image";
-import { loadPreviewOrder, type PreviewOrder } from "@/lib/buyer-codes";
+import { api, errorMessage } from "@/lib/client/api";
 import { formatNaira } from "@/lib/money";
+import type { BuyerOrderView } from "@/lib/orders/buyer-view";
 import type { OrderState } from "@/lib/orders/state";
 import { formatDateTime, formatSpan } from "@/lib/time";
 import { formatDuration, useNow } from "./countdown";
 import { LockedPanel } from "./locked-panel";
 
-export interface BuyerOrderData {
-  id: string;
-  state: OrderState;
-  amountNaira: number;
-  createdAt: number;
-  paymentDueAt: number | null;
-  lockedAt: number | null;
-  expiresAt: number | null;
-  completedAt: number | null;
-  closedAt: number | null;
-  paymentHash: string | null;
-  product: { id: string; title: string; category: string; imageUrl: string | null };
-  seller: { name: string; slug: string };
-}
+export type BuyerOrderData = BuyerOrderView;
+
+/** States that can still change on their own (payment arriving, handover, refund). */
+const LIVE: OrderState[] = ["created", "awaiting_payment", "locked"];
+const POLL_MS = 5000;
 
 const HOLD_MS = 12 * 3_600_000;
 
@@ -82,10 +74,12 @@ function Outcome({
   );
 }
 
-/** PRD B3: awaiting payment. [PREVIEW] paying here simulates the lock. */
-function AwaitingPayment({ order, onPaid }: { order: BuyerOrderData; onPaid: () => void }) {
+/** PRD B3: awaiting payment, e.g. the buyer left checkout before paying. */
+function AwaitingPayment({ order, onChange }: { order: BuyerOrderData; onChange: (o: BuyerOrderData) => void }) {
   const now = useNow();
   const [paying, setPaying] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const due = order.paymentDueAt ?? order.createdAt + 15 * 60_000;
   const left = now === null ? null : due - now;
   const lapsed = left !== null && left <= 0;
@@ -117,18 +111,52 @@ function AwaitingPayment({ order, onPaid }: { order: BuyerOrderData; onPaid: () 
               Back to the item
             </Link>
           ) : (
-            <Button
-              size="lg"
-              block
-              loading={paying}
-              icon={<Lock size={18} strokeWidth={2} aria-hidden />}
-              onClick={() => {
-                setPaying(true);
-                setTimeout(onPaid, 1400);
-              }}
-            >
-              Pay {formatNaira(order.amountNaira)} with protection
-            </Button>
+            <>
+              <Button
+                size="lg"
+                block
+                loading={paying}
+                disabled={cancelling}
+                icon={<Lock size={18} strokeWidth={2} aria-hidden />}
+                onClick={async () => {
+                  setPaying(true);
+                  setError(null);
+                  try {
+                    onChange((await api<{ order: BuyerOrderData }>(`/api/orders/${order.id}/pay`, {})).order);
+                  } catch (e) {
+                    setError(errorMessage(e));
+                  } finally {
+                    setPaying(false);
+                  }
+                }}
+              >
+                Pay {formatNaira(order.amountNaira)} from the demo wallet
+              </Button>
+              <Button
+                variant="ghost"
+                block
+                loading={cancelling}
+                disabled={paying}
+                onClick={async () => {
+                  setCancelling(true);
+                  setError(null);
+                  try {
+                    onChange((await api<{ order: BuyerOrderData }>(`/api/orders/${order.id}/cancel`, {})).order);
+                  } catch (e) {
+                    setError(errorMessage(e));
+                  } finally {
+                    setCancelling(false);
+                  }
+                }}
+              >
+                Cancel this order
+              </Button>
+              {error && (
+                <p className="text-small text-danger" role="alert">
+                  {error}
+                </p>
+              )}
+            </>
           )}
         </div>
       </div>
@@ -149,20 +177,35 @@ export function BuyerOrder({
   const [order, setOrder] = useState(initial);
   const now = useNow(60_000);
   const s = order.seller;
+  const live = LIVE.includes(order.state);
+
+  // Follow the order while it can still change: payment landing, the seller scanning, or the refund.
+  useEffect(() => {
+    if (!live) return;
+    let stopped = false;
+    const refresh = async () => {
+      if (document.visibilityState === "hidden") return;
+      try {
+        const next = (await api<{ order: BuyerOrderData }>(`/api/orders/${order.id}`)).order;
+        if (!stopped) setOrder(next);
+      } catch {
+        /* keep showing the last known state */
+      }
+    };
+    const timer = setInterval(refresh, POLL_MS);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [live, order.id]);
 
   let body: ReactNode;
   switch (order.state) {
     case "created":
     case "awaiting_payment":
-      body = (
-        <AwaitingPayment
-          order={order}
-          onPaid={() => {
-            const t = Date.now();
-            setOrder({ ...order, state: "locked", lockedAt: t, expiresAt: t + HOLD_MS });
-          }}
-        />
-      );
+      body = <AwaitingPayment order={order} onChange={setOrder} />;
       break;
     case "locked": {
       const ended = now !== null && order.expiresAt !== null && now >= order.expiresAt;
@@ -261,7 +304,7 @@ export function BuyerOrder({
     <div className="mx-auto flex w-full max-w-lg flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
         <p className="mono text-small text-text-2">Order {order.id}</p>
-        {(preview || order.state === "awaiting_payment") && <PreviewBadge label="Preview" />}
+        {preview && <PreviewBadge label="Preview" />}
       </div>
       {body}
       <ItemRow order={order} />
@@ -269,47 +312,5 @@ export function BuyerOrder({
         Placed {formatDateTime(order.createdAt)} · Questions about the item? Message {s.name} directly.
       </p>
     </div>
-  );
-}
-
-/** [PREVIEW] An order from the simulated checkout lives only in this browser. */
-export function PreviewOrderLoader({ id }: { id: string }) {
-  const [state, setState] = useState<{ loaded: boolean; order: PreviewOrder | null }>({ loaded: false, order: null });
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- read from this browser's storage after mount
-    setState({ loaded: true, order: loadPreviewOrder(id) });
-  }, [id]);
-
-  if (!state.loaded) return <div className="skeleton mx-auto h-[560px] w-full max-w-lg rounded-window" aria-busy="true" />;
-  const o = state.order;
-  if (!o) {
-    return (
-      <div className="mx-auto flex max-w-lg flex-col items-center gap-3 py-16 text-center">
-        <h1 className="text-h1 font-bold">We can&apos;t find that order</h1>
-        <p className="text-body text-text-2">Check the link, or open it on the phone you paid with.</p>
-        <Link href="/discover" className="font-medium text-accent hover:underline">
-          Browse shops
-        </Link>
-      </div>
-    );
-  }
-  return (
-    <BuyerOrder
-      preview
-      order={{
-        id: o.id,
-        state: "locked",
-        amountNaira: o.amountNaira,
-        createdAt: o.lockedAt,
-        paymentDueAt: null,
-        lockedAt: o.lockedAt,
-        expiresAt: o.expiresAt,
-        completedAt: null,
-        closedAt: null,
-        paymentHash: o.paymentHash,
-        product: { id: o.productId, title: o.item, category: o.category, imageUrl: o.imageUrl },
-        seller: { name: o.sellerName, slug: o.sellerSlug },
-      }}
-    />
   );
 }

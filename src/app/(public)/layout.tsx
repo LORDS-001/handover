@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { PublicFooter, PublicHeader } from "@/components/storefront/public-header";
+import { RefCapture } from "@/components/storefront/ref-capture";
 
 export default function PublicLayout({ children }: { children: ReactNode }) {
   return (
@@ -9,6 +10,7 @@ export default function PublicLayout({ children }: { children: ReactNode }) {
         {children}
       </main>
       <PublicFooter />
+      <RefCapture />
     </div>
   );
 }

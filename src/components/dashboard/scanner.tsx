@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { PreviewBadge } from "@/components/ui/preview-badge";
 import { ProductImage } from "@/components/ui/product-image";
 import { parseQrPayload } from "@/lib/buyer-codes";
+import { api, ApiCallError, errorMessage } from "@/lib/client/api";
 import { cn } from "@/lib/cn";
 import { formatNaira } from "@/lib/money";
 import { parseCode, paymentHashFor } from "@/lib/secret";
@@ -27,8 +28,6 @@ export interface QueueOrder {
 type Result =
   | { kind: "ok"; order: QueueOrder }
   | { kind: "error"; message: string };
-
-const ATTEMPT_LIMIT = 5;
 
 /* BarcodeDetector isn't in the TS DOM lib yet. */
 type Detector = { detect: (source: CanvasImageSource) => Promise<{ rawValue: string }[]> };
@@ -113,16 +112,23 @@ function useCamera(onText: (text: string) => void, active: boolean) {
 
 /**
  * PRD S5: the handover. The seller scans the buyer's QR (or types the code).
- * REAL: the code is checked against the order's lock in this browser (SHA-256).
- * [PREVIEW]: releasing the money is simulated; the order isn't changed.
+ * The browser only works out which order the code belongs to. The server checks
+ * it against the payment hash, rate-limits wrong codes (Y7) and releases the money.
  */
-export function Scanner({ queue: initialQueue, preselect }: { queue: QueueOrder[]; preselect?: string }) {
+export function Scanner({
+  queue: initialQueue,
+  preselect,
+  simulated,
+}: {
+  queue: QueueOrder[];
+  preselect?: string;
+  simulated: boolean;
+}) {
   const now = useNow();
   const [queue, setQueue] = useState(initialQueue);
   const [result, setResult] = useState<Result | null>(null);
   const [checking, setChecking] = useState(false);
   const [manual, setManual] = useState("");
-  const [attempts, setAttempts] = useState<Record<string, number>>({});
   const lastScan = useRef<{ text: string; at: number } | null>(null);
 
   const verify = useCallback(
@@ -130,10 +136,9 @@ export function Scanner({ queue: initialQueue, preselect }: { queue: QueueOrder[
       setChecking(true);
       const hash = await paymentHashFor(code);
       const target = orderId ? queue.find((o) => o.id === orderId) : queue.find((o) => o.paymentHash === hash);
-      await new Promise((r) => setTimeout(r, 450));
-      setChecking(false);
 
       if (!target) {
+        setChecking(false);
         return setResult({
           kind: "error",
           message: orderId
@@ -141,26 +146,26 @@ export function Scanner({ queue: initialQueue, preselect }: { queue: QueueOrder[
             : "This code doesn't match any of your locked orders. Check you're scanning the right buyer's code.",
         });
       }
-      const used = attempts[target.id] ?? 0;
-      if (used >= ATTEMPT_LIMIT) {
-        return setResult({ kind: "error", message: "Too many wrong codes for this order. It's paused for safety. The buyer can still be refunded." });
-      }
-      if (target.expiresAt && target.expiresAt <= Date.now()) {
-        return setResult({ kind: "error", message: "The hold on this order has ended, so the buyer is being refunded. Don't hand over the item." });
-      }
-      if (target.paymentHash !== hash) {
-        setAttempts((a) => ({ ...a, [target.id]: used + 1 }));
-        const left = ATTEMPT_LIMIT - used - 1;
-        return setResult({
-          kind: "error",
-          message: `That code doesn't match order ${target.id}. ${left} ${left === 1 ? "try" : "tries"} left. Don't hand over the item yet.`,
-        });
+      try {
+        await api(`/api/orders/${target.id}/complete`, { code });
+      } catch (e) {
+        const message =
+          e instanceof ApiCallError && e.code === "wrong_code"
+            ? `That code doesn't match order ${target.id}. Don't hand over the item yet.`
+            : e instanceof ApiCallError && e.code === "too_many_attempts"
+              ? "Too many wrong codes for this order. It's paused for safety. Try again in a few minutes."
+              : e instanceof ApiCallError && e.code === "expired"
+                ? "The hold on this order has ended, so the buyer is being refunded. Don't hand over the item."
+                : `${errorMessage(e)} Don't hand over the item yet.`;
+        return setResult({ kind: "error", message });
+      } finally {
+        setChecking(false);
       }
       setQueue((q) => q.filter((o) => o.id !== target.id));
       setResult({ kind: "ok", order: target });
       if ("vibrate" in navigator) navigator.vibrate?.(60);
     },
-    [queue, attempts],
+    [queue],
   );
 
   const onScan = useCallback(
@@ -207,7 +212,7 @@ export function Scanner({ queue: initialQueue, preselect }: { queue: QueueOrder[
             <p className="max-w-sm text-small text-text-2">
               {result.order.item} · order <span className="mono">{result.order.id}</span>. The money is yours and shows in your wallet.
             </p>
-            <PreviewBadge label="Preview: the code is checked for real, no money moves" />
+            {simulated && <PreviewBadge label="Preview: payments are simulated" />}
             <div className="mt-2 flex w-full max-w-sm flex-col gap-2 sm:flex-row">
               <Button block onClick={reset} icon={<ScanLine size={18} aria-hidden />}>
                 Scan another

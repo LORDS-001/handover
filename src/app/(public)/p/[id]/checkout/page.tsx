@@ -6,7 +6,7 @@ import { pageData } from "@/server/services";
 
 export default async function CheckoutPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { db, rusdDecimals } = await pageData();
+  const { db, rusdDecimals, holdHours, simulated } = await pageData();
   const data = productById(db, id);
   if (!data || data.product.status !== "active") notFound();
   const p = data.product;
@@ -25,6 +25,8 @@ export default async function CheckoutPage({ params }: { params: Promise<{ id: s
     <div className="px-4 py-6 sm:py-10">
       <CheckoutFlow
         rusdDecimals={rusdDecimals}
+        holdHours={holdHours}
+        simulated={simulated}
         product={{
           id: p.id,
           title: p.title,

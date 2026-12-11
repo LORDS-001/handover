@@ -203,6 +203,11 @@ async function main() {
      VALUES (@id, @product_id, @seller_id, @buyer_contact, @payment_hash, @state, @amount_naira, @amount_rusd,
        NULL, @stock_reserved, @created_at, @payment_due_at, @expires_at, @locked_at, @completed_at, @closed_at, @source)`,
   );
+  // [SIMULATED] Open demo orders get a stand-in invoice so ESCROW_MODE=simulated can release or refund them.
+  // With real Fiber nodes the watcher skips seeded orders (they never touched a node).
+  const insertSimInvoice = db.prepare(
+    `INSERT INTO sim_invoices (payment_hash, amount, status, created_at, expires_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)`,
+  );
   const insertEvent = db.prepare(
     "INSERT INTO events (order_id, type, payload_json, created_at) VALUES (?, 'seeded_demo_data', '{}', ?)",
   );
@@ -266,6 +271,10 @@ async function main() {
           source: pick(SOURCES),
         });
         insertEvent.run(id, createdAt);
+        if (fixed?.hash && (state === "locked" || state === "awaiting_payment")) {
+          db.prepare("UPDATE orders SET invoice_address = ? WHERE id = ?").run(`sim:${fixed.hash}`, id);
+          insertSimInvoice.run(fixed.hash, rusd(p.price), state === "locked" ? "Received" : "Open", createdAt, createdAt + 15 * MIN, createdAt);
+        }
         orders++;
       };
 

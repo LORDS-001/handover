@@ -2,12 +2,14 @@
 
 import { ChevronDown, LogOut, Settings, Store } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/cn";
 
 /** Avatar with a chevron menu (design.md §6 Top bar). */
 export function AccountMenu({ name, shopSlug, avatarUrl }: { name: string; shopSlug: string; avatarUrl?: string | null }) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -56,15 +58,20 @@ export function AccountMenu({ name, shopSlug, avatarUrl }: { name: string; shopS
               {label}
             </Link>
           ))}
-          <Link
-            href="/login"
+          <button
+            type="button"
             role="menuitem"
-            onClick={() => setOpen(false)}
-            className="flex h-10 items-center gap-2.5 rounded-[10px] px-3 text-body text-text-2 hover:bg-surface-2 hover:text-text"
+            onClick={async () => {
+              setOpen(false);
+              await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+              router.replace("/login");
+              router.refresh();
+            }}
+            className="flex h-10 w-full items-center gap-2.5 rounded-[10px] px-3 text-body text-text-2 hover:bg-surface-2 hover:text-text"
           >
             <LogOut size={18} strokeWidth={1.75} aria-hidden />
             Sign out
-          </Link>
+          </button>
         </div>
       )}
     </div>
