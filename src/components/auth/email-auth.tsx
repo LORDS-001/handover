@@ -57,7 +57,7 @@ export function EmailAuth({ mode, demo = false }: { mode: "login" | "signup"; de
   if (sent) {
     return (
       <div className="flex flex-col items-center gap-4 rounded-window bg-surface p-8 text-center shadow-1 dark:border dark:border-border">
-        <span className="grid size-14 animate-rise place-items-center rounded-full bg-accent-soft text-accent">
+        <span className="grid size-14 animate-rise place-items-center rounded-full bg-accent-soft text-accent-ink">
           <MailCheck size={26} strokeWidth={1.75} aria-hidden />
         </span>
         <h1 className="text-h1 font-bold">Check your email</h1>
@@ -129,7 +129,7 @@ export function EmailAuth({ mode, demo = false }: { mode: "login" | "signup"; de
       )}
       <p className="text-center text-small text-text-2">
         {signup ? "Already selling? " : "New to Handover? "}
-        <Link href={signup ? "/login" : "/signup"} className="font-medium text-accent hover:underline">
+        <Link href={signup ? "/login" : "/signup"} className="font-medium text-accent-ink hover:underline">
           {signup ? "Log in" : "Start selling"}
         </Link>
       </p>

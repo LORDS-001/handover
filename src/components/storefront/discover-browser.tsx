@@ -48,7 +48,7 @@ export function DiscoverBrowser({ products, rusdDecimals }: { products: (Product
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search products or sellers"
-            className="h-12 w-full rounded-full border border-border bg-surface pl-11 pr-4 text-body text-text shadow-1 outline-none placeholder:text-text-3 focus:border-accent focus:ring-2 focus:ring-accent/40"
+            className="h-12 w-full rounded-full border border-border bg-surface pl-11 pr-4 text-body text-text shadow-1 outline-none placeholder:text-text-3 focus:border-accent-ink focus:ring-2 focus:ring-accent/40"
           />
         </label>
         <div className="flex items-center gap-2">
@@ -111,7 +111,7 @@ export function DiscoverBrowser({ products, rusdDecimals }: { products: (Product
               setCategory("all");
               setInStock(false);
             }}
-            className="inline-flex items-center gap-1.5 text-small font-medium text-accent hover:underline"
+            className="inline-flex items-center gap-1.5 text-small font-medium text-accent-ink hover:underline"
           >
             <X size={14} aria-hidden />
             Clear filters

@@ -60,7 +60,7 @@ function Outcome({
   children: ReactNode;
   actions?: ReactNode;
 }) {
-  const ring = { success: "bg-success-soft text-success", accent: "bg-accent-soft text-accent", muted: "bg-surface-2 text-text-2" }[tone];
+  const ring = { success: "bg-success-soft text-success", accent: "bg-accent-soft text-accent-ink", muted: "bg-surface-2 text-text-2" }[tone];
   return (
     <Shell>
       <div className="flex flex-col items-center gap-3 text-center">

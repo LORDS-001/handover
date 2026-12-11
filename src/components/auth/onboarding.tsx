@@ -139,7 +139,7 @@ export function Onboarding({ ownerName }: { ownerName?: string | null }) {
         <label htmlFor="slug" className="text-small font-medium">Shop link</label>
         <div
           className={cn(
-            "flex h-11 items-center overflow-hidden rounded-control border bg-surface-2 text-body focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/40",
+            "flex h-11 items-center overflow-hidden rounded-control border bg-surface-2 text-body focus-within:border-accent-ink focus-within:ring-2 focus-within:ring-accent/40",
             taken ? "border-danger" : "border-border",
           )}
         >

@@ -53,7 +53,7 @@ export function VerifyLink() {
 
   return (
     <div className="flex flex-col items-center gap-4 rounded-window bg-surface p-8 text-center shadow-1 dark:border dark:border-border">
-      <span className="grid size-14 animate-rise place-items-center rounded-full bg-accent-soft text-accent">
+      <span className="grid size-14 animate-rise place-items-center rounded-full bg-accent-soft text-accent-ink">
         <LogIn size={26} strokeWidth={1.75} aria-hidden />
       </span>
       <h1 className="text-h1 font-bold">Sign in to Handover</h1>

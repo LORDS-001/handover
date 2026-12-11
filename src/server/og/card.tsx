@@ -45,7 +45,7 @@ export async function photoDataUrl(url: string | null | undefined, size: { width
   }
 }
 
-const C = { bg: "#F3F4F7", ink: "#0E1220", text2: "#575E6B", accent: "#2563EB", gold: "#E6B35A", success: "#1A7B52", line: "#E3E5EA" };
+const C = { bg: "#F3F4F7", ink: "#0E1220", text2: "#575E6B", accent: "#3CC68A", gold: "#E6B35A", success: "#126B44", line: "#E3E5EA" };
 
 function Mark({ size }: { size: number }) {
   return (

@@ -63,7 +63,7 @@ export default async function ShopPage({ params }: { params: Promise<{ slug: str
         <div className="flex flex-col gap-2">
           <h1 className="flex items-center gap-2 text-[28px] font-bold leading-9 tracking-[-0.02em]">
             {seller.name}
-            {seller.verified && <BadgeCheck size={24} className="text-accent" aria-label="Verified seller" />}
+            {seller.verified && <BadgeCheck size={24} className="text-accent-ink" aria-label="Verified seller" />}
           </h1>
           {seller.bio && <p className="max-w-2xl text-body text-text-2">{seller.bio}</p>}
           <p className="flex flex-wrap gap-x-4 gap-y-1 text-small text-text-2">

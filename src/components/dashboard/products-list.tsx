@@ -89,7 +89,7 @@ export function ProductsList({ products }: { products: ProductListRow[] }) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search"
-            className="h-10 w-48 rounded-control border border-border bg-surface-2 pl-9 pr-3 text-small outline-none placeholder:text-text-3 focus:border-accent focus:ring-2 focus:ring-accent/40"
+            className="h-10 w-48 rounded-control border border-border bg-surface-2 pl-9 pr-3 text-small outline-none placeholder:text-text-3 focus:border-accent-ink focus:ring-2 focus:ring-accent/40"
           />
         </label>
       </div>
@@ -120,7 +120,7 @@ export function ProductsList({ products }: { products: ProductListRow[] }) {
                   <span aria-hidden>·</span>
                   <span className="num">{p.unitsSold} sold</span>
                   {p.lockedNow > 0 && (
-                    <span className="inline-flex items-center gap-1 text-accent">
+                    <span className="inline-flex items-center gap-1 text-accent-ink">
                       <Lock size={11} aria-hidden />
                       <span className="num">{p.lockedNow}</span> locked
                     </span>

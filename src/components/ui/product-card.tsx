@@ -50,7 +50,7 @@ export function ProductCard({
         {showSeller && (
           <span className="flex min-w-0 items-center gap-1.5 text-caption text-text-2">
             <span className="truncate font-medium text-text">{p.seller.name}</span>
-            {p.seller.verified && <BadgeCheck size={14} className="shrink-0 text-accent" aria-label="Verified seller" />}
+            {p.seller.verified && <BadgeCheck size={14} className="shrink-0 text-accent-ink" aria-label="Verified seller" />}
             <span aria-hidden>·</span>
             <span className="num shrink-0">{p.seller.completedOrders} completed</span>
           </span>

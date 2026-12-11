@@ -54,7 +54,7 @@ export default async function ReputationPage() {
             <ul className="flex flex-col gap-5">
               {explain.map(({ Icon, title, body }) => (
                 <li key={title} className="flex gap-3">
-                  <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent-soft text-accent">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent-soft text-accent-ink">
                     <Icon size={17} strokeWidth={1.75} aria-hidden />
                   </span>
                   <span>
@@ -76,7 +76,7 @@ export default async function ReputationPage() {
                 <span className="min-w-0">
                   <span className="flex items-center gap-1 text-body font-bold">
                     <span className="truncate">{profile.name}</span>
-                    {profile.verified && <BadgeCheck size={16} className="shrink-0 text-accent" aria-label="Verified seller" />}
+                    {profile.verified && <BadgeCheck size={16} className="shrink-0 text-accent-ink" aria-label="Verified seller" />}
                   </span>
                   {profile.location && (
                     <span className="flex items-center gap-1 text-caption text-text-2">
@@ -88,7 +88,7 @@ export default async function ReputationPage() {
               </div>
               <TrackRecord record={r} dense />
             </div>
-            <Link href={`/s/${profile.slug}`} className="mt-4 inline-flex items-center gap-1.5 text-small font-medium text-accent hover:underline">
+            <Link href={`/s/${profile.slug}`} className="mt-4 inline-flex items-center gap-1.5 text-small font-medium text-accent-ink hover:underline">
               View your shop page
               <ExternalLink size={14} aria-hidden />
             </Link>
@@ -98,7 +98,7 @@ export default async function ReputationPage() {
             <CardHeader title="Verified badge" />
             {profile.verified ? (
               <p className="flex items-start gap-2 text-small text-text-2">
-                <BadgeCheck size={18} className="shrink-0 text-accent" aria-hidden />
+                <BadgeCheck size={18} className="shrink-0 text-accent-ink" aria-hidden />
                 You&apos;re verified. The blue tick shows next to your name everywhere.
               </p>
             ) : (

@@ -72,7 +72,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                 <ProductImage src={order.product.imageUrl} category={order.product.category} iconSize={22} />
               </div>
               <div className="min-w-0 flex-1">
-                <Link href={`/p/${order.product.id}`} className="block truncate text-body font-medium hover:text-accent">
+                <Link href={`/p/${order.product.id}`} className="block truncate text-body font-medium hover:text-accent-ink">
                   {order.product.title}
                 </Link>
                 <div className="mt-1.5 flex flex-wrap gap-2">
@@ -96,7 +96,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                   <span
                     className={cn(
                       "grid size-7 shrink-0 place-items-center rounded-full",
-                      s.tone === "done" ? "bg-success-soft text-success" : s.tone === "pending" ? "bg-accent-soft text-accent" : "bg-surface-2 text-text-3",
+                      s.tone === "done" ? "bg-success-soft text-success" : s.tone === "pending" ? "bg-accent-soft text-accent-ink" : "bg-surface-2 text-text-3",
                     )}
                   >
                     {s.tone === "done" ? <Check size={15} strokeWidth={2.25} aria-hidden /> : <Circle size={10} strokeWidth={2.5} aria-hidden />}
@@ -162,7 +162,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           <Card>
             <CardHeader title="Buyer's order page" />
             <p className="mb-3 text-small text-text-2">What the buyer sees. Their code is only on their phone.</p>
-            <Link href={`/o/${order.id}`} className="inline-flex items-center gap-1.5 text-small font-medium text-accent hover:underline">
+            <Link href={`/o/${order.id}`} className="inline-flex items-center gap-1.5 text-small font-medium text-accent-ink hover:underline">
               Open as buyer
               <ExternalLink size={14} aria-hidden />
             </Link>

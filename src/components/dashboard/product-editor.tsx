@@ -198,7 +198,7 @@ export function ProductEditor({
                   addFiles(e.dataTransfer.files);
                 }}
                 className={cn(
-                  "flex aspect-square flex-col items-center justify-center gap-2 rounded-image border-2 border-dashed text-small font-medium text-text-2 transition-colors hover:border-accent hover:text-accent",
+                  "flex aspect-square flex-col items-center justify-center gap-2 rounded-image border-2 border-dashed text-small font-medium text-text-2 transition-colors hover:border-accent-ink hover:text-accent-ink",
                   errors.photos ? "border-danger" : "border-border",
                 )}
               >
@@ -238,7 +238,7 @@ export function ProductEditor({
               onChange={(e) => setDescription(e.target.value)}
               maxLength={1000}
               placeholder="Condition, size, what's included, where you can meet."
-              className="rounded-control border border-border bg-surface-2 px-3.5 py-2.5 text-body outline-none placeholder:text-text-3 focus:border-accent focus:ring-2 focus:ring-accent/40"
+              className="rounded-control border border-border bg-surface-2 px-3.5 py-2.5 text-body outline-none placeholder:text-text-3 focus:border-accent-ink focus:ring-2 focus:ring-accent/40"
             />
             <p className="num text-right text-caption text-text-3">{description.length}/1000</p>
           </div>
