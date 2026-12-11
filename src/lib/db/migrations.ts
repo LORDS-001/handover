@@ -1,0 +1,106 @@
+/**
+ * Append-only list of migrations. Never edit a shipped entry; add a new one.
+ * Units: price_naira is whole naira (display only, mocked rate).
+ * price_rusd / amount_rusd are RUSD base units as decimal strings (u128-safe).
+ * Timestamps are Unix milliseconds.
+ */
+export const migrations: string[] = [
+  /* 1: initial schema (PRD §11) */ `
+  CREATE TABLE sellers (
+    id           TEXT PRIMARY KEY,
+    email        TEXT NOT NULL UNIQUE,
+    handle       TEXT NOT NULL UNIQUE,
+    shop_slug    TEXT NOT NULL UNIQUE,
+    display_name TEXT NOT NULL,
+    bio          TEXT,
+    created_at   INTEGER NOT NULL
+  );
+
+  CREATE TABLE products (
+    id          TEXT PRIMARY KEY,
+    seller_id   TEXT NOT NULL REFERENCES sellers(id),
+    title       TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    price_naira INTEGER NOT NULL CHECK (price_naira > 0),
+    price_rusd  TEXT NOT NULL,
+    stock       INTEGER NOT NULL CHECK (stock >= 0),
+    status      TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('draft', 'active', 'archived')),
+    created_at  INTEGER NOT NULL,
+    updated_at  INTEGER NOT NULL
+  );
+  CREATE INDEX products_seller ON products(seller_id, status);
+  CREATE INDEX products_feed ON products(status, created_at DESC);
+
+  CREATE TABLE product_images (
+    id         TEXT PRIMARY KEY,
+    product_id TEXT NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+    url        TEXT NOT NULL,
+    position   INTEGER NOT NULL CHECK (position BETWEEN 0 AND 3),
+    UNIQUE (product_id, position)
+  );
+
+  CREATE TABLE orders (
+    id              TEXT PRIMARY KEY,
+    product_id      TEXT NOT NULL REFERENCES products(id),
+    seller_id       TEXT NOT NULL REFERENCES sellers(id),
+    buyer_contact   TEXT,
+    payment_hash    TEXT UNIQUE,
+    state           TEXT NOT NULL CHECK (state IN
+                      ('created', 'awaiting_payment', 'locked', 'completed', 'cancelled', 'expired_refunded')),
+    amount_naira    INTEGER NOT NULL,
+    amount_rusd     TEXT NOT NULL,
+    invoice_address TEXT,
+    stock_reserved  INTEGER NOT NULL DEFAULT 0 CHECK (stock_reserved IN (0, 1)),
+    created_at      INTEGER NOT NULL,
+    payment_due_at  INTEGER,
+    expires_at      INTEGER,
+    locked_at       INTEGER,
+    completed_at    INTEGER,
+    closed_at       INTEGER
+  );
+  CREATE INDEX orders_seller ON orders(seller_id, created_at DESC);
+  CREATE INDEX orders_open ON orders(state) WHERE state IN ('awaiting_payment', 'locked');
+
+  CREATE TABLE events (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id     TEXT NOT NULL REFERENCES orders(id),
+    type         TEXT NOT NULL,
+    payload_json TEXT NOT NULL DEFAULT '{}',
+    created_at   INTEGER NOT NULL
+  );
+  CREATE INDEX events_order ON events(order_id, created_at);
+  CREATE TRIGGER events_no_update BEFORE UPDATE ON events
+    BEGIN SELECT RAISE(ABORT, 'events are append-only'); END;
+  CREATE TRIGGER events_no_delete BEFORE DELETE ON events
+    BEGIN SELECT RAISE(ABORT, 'events are append-only'); END;
+
+  CREATE TABLE balances (
+    owner_id    TEXT PRIMARY KEY,
+    amount_rusd TEXT NOT NULL DEFAULT '0'
+  );
+
+  CREATE TABLE follows (
+    follower_id TEXT NOT NULL,
+    seller_id   TEXT NOT NULL REFERENCES sellers(id),
+    created_at  INTEGER NOT NULL,
+    PRIMARY KEY (follower_id, seller_id)
+  );
+  `,
+
+  /* 2: where the buyer came from (the ?ref= on a shared product link), for the orders table */ `
+  ALTER TABLE orders ADD COLUMN source TEXT NOT NULL DEFAULT 'direct'
+    CHECK (source IN ('whatsapp', 'instagram', 'x', 'direct'));
+  CREATE INDEX orders_seller_completed ON orders(seller_id, completed_at) WHERE completed_at IS NOT NULL;
+  CREATE INDEX orders_seller_locked ON orders(seller_id, locked_at) WHERE locked_at IS NOT NULL;
+  `,
+
+  /* 3: storefront fields for discover, shop and product pages */ `
+  ALTER TABLE products ADD COLUMN category TEXT NOT NULL DEFAULT 'fashion'
+    CHECK (category IN ('fashion', 'gadgets', 'food', 'beauty', 'home'));
+  ALTER TABLE sellers ADD COLUMN location TEXT;
+  ALTER TABLE sellers ADD COLUMN verified INTEGER NOT NULL DEFAULT 0 CHECK (verified IN (0, 1));
+  ALTER TABLE sellers ADD COLUMN avatar_url TEXT;
+  ALTER TABLE sellers ADD COLUMN cover_url TEXT;
+  CREATE INDEX orders_buyer ON orders(seller_id, buyer_contact) WHERE state = 'completed';
+  `,
+];

@@ -1,0 +1,265 @@
+"use client";
+
+import { Download, Inbox, ListFilter, Search } from "lucide-react";
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { SourceChip, StatusChip, type Source } from "@/components/ui/chips";
+import { downloadText } from "@/lib/buyer-codes";
+import { cn } from "@/lib/cn";
+import { formatNaira } from "@/lib/money";
+import { STATE_LABEL, type OrderState } from "@/lib/orders/state";
+
+export interface OrderListItem {
+  id: string;
+  item: string;
+  createdAt: number;
+  amountNaira: number;
+  source: Source;
+  state: OrderState;
+}
+
+const DATE = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Lagos", day: "numeric", month: "short", year: "numeric" });
+const SHORT_DATE = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Lagos", day: "numeric", month: "short" });
+const FILTERS: (OrderState | "all")[] = ["all", "locked", "awaiting_payment", "completed", "expired_refunded", "cancelled"];
+
+function Checkbox({ checked, onChange, label }: { checked: boolean; onChange: () => void; label: string }) {
+  return (
+    <input
+      type="checkbox"
+      checked={checked}
+      onChange={onChange}
+      aria-label={label}
+      className="size-[18px] cursor-pointer appearance-none rounded-[6px] border border-border bg-surface transition-colors checked:border-accent checked:bg-accent checked:bg-[url('data:image/svg+xml;utf8,<svg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2016%2016%22%20fill=%22none%22%20stroke=%22white%22%20stroke-width=%222.5%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22><path%20d=%22M3.5%208.5l3%203%206-7%22/></svg>')] bg-center bg-no-repeat"
+    />
+  );
+}
+
+/** design.md §6 Data table: search + filter toolbar, 56px rows, stacked cards below 768px. */
+export function OrdersTable({
+  orders,
+  title = "Last orders",
+  viewAll = true,
+  counts,
+  initialFilter = "all",
+  compact = false,
+}: {
+  orders: OrderListItem[];
+  title?: string;
+  viewAll?: boolean;
+  /** When given, the status filter is always shown with a count per state. */
+  counts?: Partial<Record<OrderState | "all", number>>;
+  initialFilter?: OrderState | "all";
+  /** Overview card: no selection or source columns, so item names have room. */
+  compact?: boolean;
+}) {
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<OrderState | "all">(initialFilter);
+  const [showFilters, setShowFilters] = useState(Boolean(counts));
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return orders.filter(
+      (o) =>
+        (filter === "all" || o.state === filter) &&
+        (!q || o.id.toLowerCase().includes(q) || o.item.toLowerCase().includes(q)),
+    );
+  }, [orders, query, filter]);
+
+  const allSelected = visible.length > 0 && visible.every((o) => selected.has(o.id));
+  const toggle = (id: string) =>
+    setSelected((s) => {
+      const next = new Set(s);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const exportCsv = () => {
+    const rows = orders.filter((o) => selected.has(o.id));
+    const esc = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
+    const csv = [
+      ["Order ID", "Item", "Date", "Amount (NGN)", "Source", "Status"].join(","),
+      ...rows.map((o) => [o.id, o.item, new Date(o.createdAt).toISOString(), o.amountNaira, o.source, STATE_LABEL[o.state]].map(esc).join(",")),
+    ].join("\n");
+    downloadText(`handover-orders-${new Date().toISOString().slice(0, 10)}.csv`, csv);
+  };
+  const toggleAll = () => setSelected(allSelected ? new Set() : new Set(visible.map((o) => o.id)));
+
+  return (
+    <section
+      aria-labelledby="last-orders"
+      className="flex min-w-0 flex-col rounded-card bg-surface p-5 shadow-1 sm:p-6 dark:border dark:border-border"
+    >
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-baseline gap-3">
+          <h2 id="last-orders" className="text-h2 font-bold">
+            {title}
+          </h2>
+          {viewAll && (
+            <Link href="/dashboard/orders" className="text-small font-medium text-accent hover:underline underline-offset-4">
+              View all
+            </Link>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <label className="relative">
+            <span className="sr-only">Search orders</span>
+            <Search size={16} strokeWidth={1.75} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-3" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search"
+              className="h-10 w-40 rounded-control border border-border bg-surface-2 pl-9 pr-3 text-small text-text outline-none placeholder:text-text-3 focus:border-accent focus:ring-2 focus:ring-accent/40 sm:w-48"
+            />
+          </label>
+          <button
+            type="button"
+            onClick={() => setShowFilters((s) => !s)}
+            aria-expanded={showFilters}
+            aria-controls="order-filters"
+            aria-label="Filter by status"
+            className={cn(
+              "grid size-10 place-items-center rounded-full border border-border transition-colors",
+              showFilters || filter !== "all" ? "bg-ink text-on-ink" : "bg-surface text-text-2 hover:text-text",
+            )}
+          >
+            <ListFilter size={18} strokeWidth={1.75} aria-hidden />
+          </button>
+        </div>
+      </header>
+
+      {showFilters && (
+        <div id="order-filters" role="radiogroup" aria-label="Status" className="mt-4 flex flex-wrap gap-1.5">
+          {FILTERS.map((f) => (
+            <button
+              key={f}
+              type="button"
+              role="radio"
+              aria-checked={filter === f}
+              onClick={() => setFilter(f)}
+              className={cn(
+                "h-8 rounded-full border px-3 text-caption font-medium transition-colors",
+                filter === f ? "border-transparent bg-ink text-on-ink" : "border-border text-text-2 hover:text-text",
+              )}
+            >
+              {f === "all" ? "All" : STATE_LABEL[f]}
+              {counts && <span className="num ml-1.5">{counts[f] ?? 0}</span>}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {!compact && selected.size > 0 && (
+        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-stat bg-accent-soft px-4 py-2.5 text-small" role="status">
+          <span className="font-medium text-text">
+            <span className="num">{selected.size}</span> selected
+          </span>
+          <button type="button" onClick={exportCsv} className="inline-flex items-center gap-1.5 font-medium text-accent hover:underline">
+            <Download size={15} aria-hidden />
+            Export CSV
+          </button>
+          <button type="button" onClick={() => setSelected(new Set())} className="ml-auto text-text-2 hover:text-text">
+            Clear
+          </button>
+        </div>
+      )}
+
+      {visible.length === 0 ? (
+        <div className="flex flex-1 flex-col items-center justify-center gap-2 py-12 text-center">
+          <Inbox size={28} strokeWidth={1.5} className="text-text-3" aria-hidden />
+          <p className="text-body font-medium">{orders.length ? "No orders match" : "No orders yet"}</p>
+          <p className="text-small text-text-2">
+            {orders.length ? "Try a different search or filter." : "Share a product link and orders will show up here."}
+          </p>
+        </div>
+      ) : (
+        <>
+          {/* ≥768px: table */}
+          <div className="relative mt-4 hidden overflow-x-auto md:block">
+            <table className="w-full min-w-[600px] table-fixed text-small [&_td]:px-2.5 [&_th]:px-2.5">
+              <colgroup>
+                {!compact && <col className="w-10" />}
+                <col className="w-[106px]" />
+                <col />
+                <col className="w-[68px]" />
+                <col className="w-[88px]" />
+                {!compact && <col className="w-[60px] 2xl:w-[132px]" />}
+                <col className="w-[172px]" />
+              </colgroup>
+              <thead>
+                <tr className="text-left text-caption text-text-3">
+                  {!compact && (
+                  <th scope="col" className="pb-3 font-medium">
+                    <Checkbox checked={allSelected} onChange={toggleAll} label="Select all orders" />
+                  </th>
+                  )}
+                  <th scope="col" className="pb-3 font-medium">Order ID</th>
+                  <th scope="col" className="pb-3 font-medium">Item</th>
+                  <th scope="col" className="pb-3 font-medium">Date</th>
+                  <th scope="col" className="pb-3 text-right font-medium">Price</th>
+                  {!compact && <th scope="col" className="pb-3 font-medium">Source</th>}
+                  <th scope="col" className="pb-3 font-medium">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visible.map((o) => (
+                  <tr
+                    key={o.id}
+                    className={cn(
+                      "h-14 border-t border-border transition-colors duration-[120ms] hover:bg-surface-2",
+                      selected.has(o.id) && "bg-surface-2",
+                    )}
+                  >
+                    {!compact && (
+                    <td>
+                      <Checkbox checked={selected.has(o.id)} onChange={() => toggle(o.id)} label={`Select ${o.id}`} />
+                    </td>
+                    )}
+                    <td className="mono num whitespace-nowrap text-caption text-text-2">{o.id}</td>
+                    <td className="truncate font-medium" title={o.item}>
+                      <Link href={`/dashboard/orders/${o.id}`} className="hover:text-accent hover:underline underline-offset-4">
+                        {o.item}
+                      </Link>
+                    </td>
+                    <td className="num whitespace-nowrap text-text-2">
+                      <time dateTime={new Date(o.createdAt).toISOString()} title={DATE.format(o.createdAt)}>
+                        {SHORT_DATE.format(o.createdAt)}
+                      </time>
+                    </td>
+                    <td className="num whitespace-nowrap text-right font-medium">{formatNaira(o.amountNaira)}</td>
+                    {!compact && <td><SourceChip source={o.source} compact /></td>}
+                    <td><StatusChip state={o.state} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* <768px: stacked cards */}
+          <ul className="mt-4 flex flex-col gap-2 md:hidden">
+            {visible.map((o) => (
+              <li key={o.id}>
+                <Link href={`/dashboard/orders/${o.id}`} className="flex flex-col gap-2 rounded-stat bg-surface-2 p-4 active:scale-[0.99]">
+                <div className="flex items-start justify-between gap-3">
+                  <span className="font-medium">{o.item}</span>
+                  <span className="num whitespace-nowrap font-bold">{formatNaira(o.amountNaira)}</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 text-caption text-text-2">
+                  <span className="mono num">{o.id}</span>
+                  <span aria-hidden>·</span>
+                  <span className="num">{DATE.format(o.createdAt)}</span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <StatusChip state={o.state} />
+                  <SourceChip source={o.source} />
+                </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}

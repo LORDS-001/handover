@@ -1,0 +1,204 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { openDatabase, type DB } from "../db";
+import type { Escrow } from "../escrow";
+import type { Hash256, InvoiceStatus } from "../fiber/types";
+import { generatePreimage, parseCode, paymentHashFor, preimageToCode } from "../secret";
+import { OrderService } from "./service";
+
+/** In-memory stand-in for the seller and buyer Fiber nodes. */
+class FakeEscrow implements Escrow {
+  invoices = new Map<string, InvoiceStatus>();
+  settled = new Map<string, string>();
+  failSettle = false;
+
+  async createHold({ paymentHash }: { paymentHash: Hash256 }) {
+    this.invoices.set(paymentHash, "Open");
+    return { invoiceAddress: `fibt-fake-${paymentHash.slice(2, 10)}` };
+  }
+  async status(h: Hash256) {
+    return this.invoices.get(h) ?? "Open";
+  }
+  async settle(h: Hash256, preimage: Hash256) {
+    if (this.failSettle) throw new Error("node unavailable");
+    if ((await paymentHashFor(preimage)) !== h) throw new Error("bad preimage");
+    this.invoices.set(h, "Paid");
+    this.settled.set(h, preimage);
+  }
+  async cancel(h: Hash256) {
+    this.invoices.set(h, "Cancelled");
+  }
+  async payFromDemoWallet(address: string) {
+    for (const [h, s] of this.invoices) {
+      if (address.includes(h.slice(2, 10)) && s === "Open") this.invoices.set(h, "Received");
+    }
+    return { status: "Inflight" as const };
+  }
+}
+
+const policy = {
+  PAYMENT_WINDOW_MINUTES: 15,
+  ORDER_HOLD_HOURS: 12,
+  CODE_ATTEMPT_LIMIT: 3,
+  CODE_ATTEMPT_WINDOW_MINUTES: 10,
+};
+
+let db: DB;
+let escrow: FakeEscrow;
+let clock: number;
+let svc: OrderService;
+
+function seed(stock = 1) {
+  db.prepare("INSERT INTO sellers (id, email, handle, shop_slug, display_name, bio, created_at) VALUES ('SL-1','tola@example.com','tola','tola-thrift','Tola',NULL,0)").run();
+  db.prepare(
+    `INSERT INTO products (id, seller_id, title, description, price_naira, price_rusd, stock, status, created_at, updated_at)
+     VALUES ('PR-1','SL-1','Vintage denim jacket','',25000,'1500000000',?,'active',0,0)`,
+  ).run(stock);
+}
+const stock = () => (db.prepare("SELECT stock FROM products WHERE id='PR-1'").get() as { stock: number }).stock;
+
+async function lockedOrder() {
+  const preimage = generatePreimage();
+  const order = svc.start({ productId: "PR-1" });
+  await svc.commit(order.id, await paymentHashFor(preimage));
+  const locked = await svc.payFromDemoWallet(order.id);
+  return { order: locked, preimage };
+}
+
+beforeEach(() => {
+  db = openDatabase(":memory:");
+  escrow = new FakeEscrow();
+  clock = 1_000_000;
+  svc = new OrderService(db, escrow, policy, () => clock);
+});
+
+describe("secret code", () => {
+  it("round-trips between hex and the typed code", () => {
+    const p = generatePreimage();
+    const code = preimageToCode(p);
+    expect(code).toMatch(/^([0-9A-Z]{4}-){12}[0-9A-Z]{4}$/);
+    expect(parseCode(code)).toBe(p);
+    expect(parseCode(code.toLowerCase().replace(/-/g, " "))).toBe(p);
+    expect(parseCode(p)).toBe(p);
+    expect(parseCode("nope")).toBeNull();
+  });
+});
+
+describe("happy path", () => {
+  it("locks on payment and releases with the right code", async () => {
+    seed();
+    const { order, preimage } = await lockedOrder();
+    expect(order.state).toBe("locked");
+    expect(stock()).toBe(0);
+
+    const done = await svc.complete({ orderId: order.id, sellerId: "SL-1", code: preimageToCode(preimage) });
+    expect(done.state).toBe("completed");
+    expect(escrow.invoices.get(order.payment_hash!)).toBe("Paid");
+    expect(stock()).toBe(0);
+    expect(svc.events(order.id).map((e) => e.type)).toEqual([
+      "created",
+      "awaiting_payment",
+      "invoice_created",
+      "payment_sent",
+      "locked",
+      "code_accepted",
+      "completed",
+    ]);
+  });
+});
+
+describe("refund path", () => {
+  it("cancels the held payment after the hold window and restores stock", async () => {
+    seed();
+    const { order } = await lockedOrder();
+    clock += 12 * 3_600_000;
+    const refunded = await svc.reconcile(order.id);
+    expect(refunded.state).toBe("expired_refunded");
+    expect(escrow.invoices.get(order.payment_hash!)).toBe("Cancelled");
+    expect(stock()).toBe(1);
+  });
+
+  it("cancels unpaid orders after the payment window", async () => {
+    seed();
+    const order = svc.start({ productId: "PR-1" });
+    await svc.commit(order.id, await paymentHashFor(generatePreimage()));
+    clock += 16 * 60_000;
+    expect((await svc.reconcile(order.id)).state).toBe("cancelled");
+    expect(stock()).toBe(1);
+  });
+
+  it("won't settle after expiry", async () => {
+    seed();
+    const { order, preimage } = await lockedOrder();
+    clock += 12 * 3_600_000;
+    await expect(svc.complete({ orderId: order.id, sellerId: "SL-1", code: preimage })).rejects.toMatchObject({
+      code: "expired",
+    });
+  });
+});
+
+describe("guards", () => {
+  it("only one buyer can reserve the last unit", async () => {
+    seed(1);
+    const a = svc.start({ productId: "PR-1" });
+    const b = svc.start({ productId: "PR-1" });
+    await svc.commit(a.id, await paymentHashFor(generatePreimage()));
+    await expect(svc.commit(b.id, await paymentHashFor(generatePreimage()))).rejects.toMatchObject({
+      code: "out_of_stock",
+    });
+    expect(svc.get(b.id).state).toBe("cancelled");
+    expect(stock()).toBe(0);
+  });
+
+  it("rejects wrong codes, leaves the order locked, and rate-limits", async () => {
+    seed();
+    const { order, preimage } = await lockedOrder();
+    for (let i = 0; i < 3; i++) {
+      await expect(
+        svc.complete({ orderId: order.id, sellerId: "SL-1", code: generatePreimage() }),
+      ).rejects.toMatchObject({ code: "wrong_code" });
+    }
+    await expect(svc.complete({ orderId: order.id, sellerId: "SL-1", code: preimage })).rejects.toMatchObject({
+      code: "too_many_attempts",
+    });
+    expect(svc.get(order.id).state).toBe("locked");
+    clock += 11 * 60_000;
+    expect((await svc.complete({ orderId: order.id, sellerId: "SL-1", code: preimage })).state).toBe("completed");
+  });
+
+  it("rejects another seller", async () => {
+    seed();
+    const { order, preimage } = await lockedOrder();
+    await expect(svc.complete({ orderId: order.id, sellerId: "SL-2", code: preimage })).rejects.toMatchObject({
+      code: "forbidden",
+    });
+  });
+
+  it("keeps the order locked if settle fails, and reconcile picks up a late settle", async () => {
+    seed();
+    const { order, preimage } = await lockedOrder();
+    escrow.failSettle = true;
+    await expect(svc.complete({ orderId: order.id, sellerId: "SL-1", code: preimage })).rejects.toMatchObject({
+      code: "settling",
+    });
+    expect(svc.get(order.id).state).toBe("locked");
+    escrow.invoices.set(order.payment_hash!, "Paid");
+    expect((await svc.reconcile(order.id)).state).toBe("completed");
+  });
+
+  it("rejects a malformed or reused payment hash", async () => {
+    seed(2);
+    const hash = await paymentHashFor(generatePreimage());
+    const a = svc.start({ productId: "PR-1" });
+    const b = svc.start({ productId: "PR-1" });
+    await expect(svc.commit(a.id, "0x1234")).rejects.toMatchObject({ code: "invalid_hash" });
+    await svc.commit(a.id, hash);
+    await expect(svc.commit(b.id, hash)).rejects.toMatchObject({ code: "hash_in_use" });
+    expect(stock()).toBe(1);
+  });
+
+  it("makes the event log append-only", async () => {
+    seed();
+    const order = svc.start({ productId: "PR-1" });
+    expect(() => db.prepare("DELETE FROM events WHERE order_id = ?").run(order.id)).toThrow(/append-only/);
+  });
+});
