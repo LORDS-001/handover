@@ -147,4 +147,14 @@ export const migrations: string[] = [
   ALTER TABLE sellers ADD COLUMN category TEXT
     CHECK (category IS NULL OR category IN ('fashion', 'gadgets', 'food', 'beauty', 'home'));
   `,
+  /* 6: seller photo uploads. A product or profile may only use photos its own seller uploaded. */ `
+  CREATE TABLE uploads (
+    name       TEXT PRIMARY KEY,
+    seller_id  TEXT NOT NULL REFERENCES sellers(id),
+    kind       TEXT NOT NULL CHECK (kind IN ('product', 'avatar')),
+    bytes      INTEGER NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX uploads_seller ON uploads(seller_id, created_at);
+  `,
 ];

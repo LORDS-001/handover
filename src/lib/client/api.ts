@@ -4,6 +4,8 @@ export class ApiCallError extends Error {
     public readonly status: number,
     public readonly code: string,
     message: string,
+    /** For form errors: which field the server rejected. */
+    public readonly field?: string,
   ) {
     super(message);
     this.name = "ApiCallError";
@@ -23,9 +25,9 @@ export async function api<T>(path: string, body?: unknown, init: RequestInit = {
   } catch {
     throw new ApiCallError(0, "offline", "You seem to be offline. Check your connection and try again.");
   }
-  const data = (await res.json().catch(() => ({}))) as { error?: { code: string; message: string } } & T;
+  const data = (await res.json().catch(() => ({}))) as { error?: { code: string; message: string; field?: string } } & T;
   if (!res.ok) {
-    throw new ApiCallError(res.status, data.error?.code ?? "internal", data.error?.message ?? "Something went wrong.");
+    throw new ApiCallError(res.status, data.error?.code ?? "internal", data.error?.message ?? "Something went wrong.", data.error?.field);
   }
   return data;
 }

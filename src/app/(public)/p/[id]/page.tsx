@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { BadgeCheck, ChevronRight, Lock, MapPin, RotateCcw, ScanLine, Truck } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -11,6 +12,17 @@ import { categoryLabel } from "@/lib/catalog";
 import { formatNaira, formatRusd } from "@/lib/money";
 import { productById } from "@/server/queries";
 import { pageData } from "@/server/services";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const { db } = await pageData();
+  const data = productById(db, id);
+  if (!data || data.product.status !== "active") return { title: "Item not found" };
+  const p = data.product;
+  const title = `${p.title} · ${formatNaira(p.priceNaira)}`;
+  const description = `From ${p.seller.name} on Handover. Pay with protection: your money is only released when you show your code at handover.`;
+  return { title, description, openGraph: { title, description, type: "website" }, twitter: { card: "summary_large_image", title, description } };
+}
 
 /** PRD screen 5 / design.md §7 Buyer: product page. */
 export default async function ProductPage({ params }: { params: Promise<{ id: string }> }) {

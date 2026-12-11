@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { BadgeCheck, CalendarDays, MapPin, Package } from "lucide-react";
 import { notFound } from "next/navigation";
 import { FollowButton } from "@/components/storefront/follow-button";
@@ -9,6 +10,18 @@ import { shopBySlug } from "@/server/queries";
 import { pageData } from "@/server/services";
 
 const SINCE = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric" });
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  const { db } = await pageData();
+  const shop = shopBySlug(db, slug);
+  if (!shop) return { title: "Shop not found" };
+  const title = shop.seller.name;
+  const description =
+    shop.seller.bio?.slice(0, 150) ||
+    `${shop.products.length} item${shop.products.length === 1 ? "" : "s"} on Handover. Pay with protection: money is only released at handover.`;
+  return { title, description, openGraph: { title, description, type: "website" }, twitter: { card: "summary_large_image", title, description } };
+}
 
 /** PRD S3 public shop page (design.md §7 Shop page). */
 export default async function ShopPage({ params }: { params: Promise<{ slug: string }> }) {
