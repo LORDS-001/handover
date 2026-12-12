@@ -13,6 +13,8 @@ export interface BuyerOrderView {
   completedAt: number | null;
   closedAt: number | null;
   paymentHash: string | null;
+  /** Only while waiting for payment: the hold invoice, for buyers paying from their own Fiber wallet. */
+  invoiceAddress: string | null;
   product: { id: string; title: string; category: string; imageUrl: string | null };
   seller: { name: string; slug: string };
 }
@@ -30,6 +32,7 @@ export function buyerView(order: BuyerOrderView & { seller: { name: string; slug
     completedAt: order.completedAt,
     closedAt: order.closedAt,
     paymentHash: order.paymentHash,
+    invoiceAddress: order.state === "awaiting_payment" ? order.invoiceAddress : null,
     product: order.product,
     seller: { name: order.seller.name, slug: order.seller.slug },
   };

@@ -57,6 +57,8 @@ export interface OrderView {
   amountRusd: string;
   buyerContact: string | null;
   paymentHash: string | null;
+  /** The hold invoice. Any Fiber wallet with a route to the platform node can pay it. */
+  invoiceAddress: string | null;
   createdAt: number;
   paymentDueAt: number | null;
   lockedAt: number | null;
@@ -250,6 +252,7 @@ type OrderRowJoined = {
   amount_rusd: string;
   buyer_contact: string | null;
   payment_hash: string | null;
+  invoice_address: string | null;
   created_at: number;
   payment_due_at: number | null;
   locked_at: number | null;
@@ -271,6 +274,7 @@ const toOrder = (r: OrderRowJoined): OrderView => ({
   amountRusd: r.amount_rusd,
   buyerContact: r.buyer_contact,
   paymentHash: r.payment_hash,
+  invoiceAddress: r.invoice_address,
   createdAt: r.created_at,
   paymentDueAt: r.payment_due_at,
   lockedAt: r.locked_at,
