@@ -29,7 +29,9 @@ class FakeEscrow implements Escrow {
   }
   async payFromDemoWallet(address: string) {
     for (const [h, s] of this.invoices) {
-      if (address.includes(h.slice(2, 10)) && s === "Open") this.invoices.set(h, "Received");
+      if (!address.includes(h.slice(2, 10))) continue;
+      if (s !== "Open") return { status: "Failed" as const, error: "invoice already paid" };
+      this.invoices.set(h, "Received");
     }
     return { status: "Inflight" as const };
   }
@@ -103,6 +105,31 @@ describe("happy path", () => {
       "code_accepted",
       "completed",
     ]);
+  });
+
+  it("locks when the buyer pays the invoice from their own Fiber wallet", async () => {
+    seed();
+    const preimage = generatePreimage();
+    const hash = await paymentHashFor(preimage);
+    const order = svc.start({ productId: "PR-1" });
+    const committed = await svc.commit(order.id, hash);
+    expect(committed.invoice_address).toBeTruthy();
+
+    escrow.invoices.set(hash, "Received"); // paid from outside, not through the demo wallet
+    expect((await svc.reconcile(order.id)).state).toBe("locked");
+    const done = await svc.complete({ orderId: order.id, sellerId: "SL-1", code: preimageToCode(preimage) });
+    expect(done.state).toBe("completed");
+  });
+
+  it("treats a demo-wallet tap after an outside payment as already locked, not failed", async () => {
+    seed();
+    const hash = await paymentHashFor(generatePreimage());
+    const order = svc.start({ productId: "PR-1" });
+    await svc.commit(order.id, hash);
+    escrow.invoices.set(hash, "Received"); // own wallet paid; the watcher hasn't run yet
+
+    const result = await svc.payFromDemoWallet(order.id);
+    expect(result.state).toBe("locked");
   });
 });
 

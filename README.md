@@ -36,7 +36,7 @@ The code is `src/lib/orders/service.ts` (the state machine), `src/lib/escrow.ts`
 | Part | Status |
 |---|---|
 | Hold-invoice lock, release with the buyer's code, refund on expiry | **Real** with `ESCROW_MODE=fiber` (Fiber testnet, paid in CKB). `ESCROW_MODE=simulated` runs the same state machine against an in-database stand-in, and the UI then marks payments "Preview". |
-| Buyer wallet | **Hosted demo wallet.** Buyers pay from a Fiber node run by the server ("Pay from the demo wallet"). Paying from a buyer's own Fiber wallet isn't built yet. |
+| Buyer wallet | **Hosted demo wallet** by default: buyers pay from a Fiber node run by the server ("Pay from the demo wallet"). Buyers who run their own Fiber node can instead open **"Pay from your own Fiber wallet"** at checkout or on the order page, and scan or copy the hold invoice. The order locks the same way. This only works if their node has a payment route to the platform node, which needs the platform node to have a channel with a public testnet node. So far it has been tested only against a stand-in Fiber node, not on testnet. |
 | Naira prices | **Fixed demo rate** (`NAIRA_PER_RUSD`, naira per CKB). Not a market price. |
 | Seller cash-out | **Preview.** Earnings show in the wallet, but withdrawing isn't built. |
 | Following shops | Stored in the buyer's browser (buyers don't have accounts). |
@@ -54,7 +54,7 @@ Payments run in **CKB**. RUSD is supported in code (`NEXT_PUBLIC_PAYMENT_ASSET=R
   - A scanner (camera QR or typed code).
   - A track record (completed orders, repeat buyers).
   - Share links with `?ref=` source tracking.
-- **Buyers:** product and shop pages, protected checkout, and an order page with the handover code and QR. There is a recovery copy of the code, and they get a refund if the seller never shows.
+- **Buyers:** product and shop pages, protected checkout (from the demo wallet, or by scanning the hold invoice with their own Fiber wallet), and an order page with the handover code and QR. There is a recovery copy of the code, and they get a refund if the seller never shows.
 - **Link previews:** product and shop links show a card with photo, price and track record in WhatsApp, Instagram and X.
 - **Safety details:**
   - Sign-in tokens and sessions are stored only as SHA-256 hashes.
@@ -87,7 +87,7 @@ npm run lint
 
 ## Deploy (Ubuntu server with Fiber nodes)
 
-One script sets up everything on a fresh Ubuntu 22.04/24.04 server, x86_64 or ARM64 (for example Oracle Cloud's free Ampere VM):
+One script sets up everything on a fresh Ubuntu 22.04/24.04 server, x86_64 or ARM64. For example: an AWS EC2 `t3.small`, or Oracle Cloud's free Ampere VM.
 
 - Node.js and the app, run as a systemd service.
 - Caddy with automatic HTTPS. With no domain, it uses a free `<ip>.sslip.io` name.
@@ -95,16 +95,24 @@ One script sets up everything on a fresh Ubuntu 22.04/24.04 server, x86_64 or AR
   - **platform**, which receives the locked payments;
   - **buyer**, the hosted demo wallet.
 - Firewall rules.
+- A 4 GB swap file on servers with under 3.5 GB of memory. The build needs it next to the Fiber nodes.
+
+Before running it, open inbound TCP **80**, **443** and **8228** in your cloud firewall:
+
+- AWS: the instance's security group.
+- Oracle: the subnet's security list.
+
+On AWS, attach an Elastic IP so the address (and the `sslip.io` name) survives a stop and start.
 
 ```bash
-sudo git clone -b backend https://github.com/LORDS-001/handover /opt/handover
+sudo git clone https://github.com/LORDS-001/handover /opt/handover
 cd /opt/handover && sudo bash deploy/setup-server.sh
 ```
 
 Then:
 
 1. Put SMTP details in `/etc/handover/handover.env` (Gmail app password, Resend, Brevo; see `.env.example`). Run the script again.
-2. Get the two funding addresses with `node deploy/fiber.mjs status`, then claim testnet CKB for each at <https://faucet.nervos.org>.
+2. From `/opt/handover`, get the two funding addresses with `node deploy/fiber.mjs status`, then claim testnet CKB for each at <https://faucet.nervos.org>.
 3. Run `node deploy/fiber.mjs open-channel 1000`. The buyer node opens a channel to the platform node.
 4. Run `node deploy/fiber.mjs test-hold`. This does a real lock then release, and a lock then refund.
 5. If both pass, set `ESCROW_MODE=fiber` in `/etc/handover/handover.env` and run the script again.
