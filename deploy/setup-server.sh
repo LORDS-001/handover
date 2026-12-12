@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Sets up Handover on a fresh Ubuntu server (22.04 or 24.04, x86_64 or ARM64 such as Oracle Ampere).
+# Sets up Handover on a fresh Ubuntu server (22.04 or 24.04, x86_64 or ARM64), for example
+# AWS EC2 t3.small or Oracle Cloud's Ampere VM. Servers with under 3.5 GB of memory get a 4 GB swap file.
 #
 # Clone the repo to /opt/handover (not your home folder: the app runs as its own user), then:
-#   sudo git clone -b backend https://github.com/LORDS-001/handover /opt/handover
+#   sudo git clone https://github.com/LORDS-001/handover /opt/handover
 #   cd /opt/handover && sudo bash deploy/setup-server.sh
 #
 # Safe to run again: it keeps existing keys, passwords, settings and data, and just
@@ -32,6 +33,23 @@ case "$(uname -m)" in
   *) die "unsupported CPU $(uname -m)" ;;
 esac
 
+say "Memory"
+# Building Next.js next to two Fiber nodes needs more than 2 GB. Small servers get swap.
+mem_kb="$(awk '/^MemTotal:/{print $2}' /proc/meminfo)"
+swap_kb="$(awk '/^SwapTotal:/{print $2}' /proc/meminfo)"
+if [ "$mem_kb" -lt 3500000 ] && [ "$swap_kb" -lt 1000000 ]; then
+  if [ ! -f /swapfile ]; then
+    fallocate -l 4G /swapfile 2>/dev/null || dd if=/dev/zero of=/swapfile bs=1M count=4096 status=none
+    chmod 600 /swapfile
+    mkswap /swapfile >/dev/null
+  fi
+  swapon /swapfile 2>/dev/null || true
+  grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+  echo "added a 4 GB swap file ($((mem_kb / 1024)) MB of memory)"
+else
+  echo "$((mem_kb / 1024)) MB of memory, $((swap_kb / 1024)) MB swap: fine"
+fi
+
 say "Packages"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
@@ -57,12 +75,15 @@ for port in 80 443 8228; do
   fi
 done
 netfilter-persistent save >/dev/null 2>&1 || true
-echo "Also open TCP 80, 443 and 8228 in your cloud console (Oracle: VCN > Security List > Ingress rules)."
+echo "Also open TCP 80, 443 and 8228 in your cloud console."
+echo "  AWS: EC2 > Security Groups > inbound rules.  Oracle: VCN > Security List > Ingress rules."
 
 say "User and folders"
 id "$APP_USER" >/dev/null 2>&1 || useradd --system --create-home --shell /usr/sbin/nologin "$APP_USER"
 mkdir -p "$ETC" "$DATA_DIR/uploads" "$FIBER_HOME"
 chown -R "$APP_USER:$APP_USER" "$DATA_DIR" "$FIBER_HOME"
+# The app user reads handover.env at build time (group-readable); fiber.env stays root-only.
+chown root:"$APP_USER" "$ETC"
 chmod 750 "$ETC"
 git config --global --add safe.directory "$REPO_DIR"
 
@@ -177,7 +198,7 @@ DOMAIN="$(sed -n 's#^APP_URL=https\?://##p' "$ETC/handover.env" | head -1)"
 say "Build"
 cd "$REPO_DIR"
 chown -R "$APP_USER:$APP_USER" "$REPO_DIR"
-sudo -u "$APP_USER" -H bash -c "set -a; . '$ETC/handover.env'; set +a; npm ci --include=dev --no-audit --no-fund && node node_modules/next/dist/bin/next build" \
+sudo -u "$APP_USER" -H bash -c "set -a; . '$ETC/handover.env' || exit 1; set +a; npm ci --include=dev --no-audit --no-fund && node node_modules/next/dist/bin/next build" \
   || die "build failed (see above)"
 
 cat > /etc/systemd/system/handover.service <<UNIT
@@ -230,7 +251,7 @@ Done. Your site: https://$DOMAIN   (the HTTPS certificate can take a minute on f
 Next:
   1. Put your SMTP details in $ETC/handover.env, then run this script again.
   2. Paste the two "Fund this address" lines into https://faucet.nervos.org
-  3. node deploy/fiber.mjs open-channel 1000
+  3. cd $REPO_DIR && node deploy/fiber.mjs open-channel 1000
   4. node deploy/fiber.mjs test-hold
   5. If both checks pass, set ESCROW_MODE=fiber in $ETC/handover.env and run this script again.
 
