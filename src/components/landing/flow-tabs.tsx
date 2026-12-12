@@ -1,11 +1,11 @@
 "use client";
 
-import { Link2, Lock, RotateCcw, ScanLine } from "lucide-react";
+import { RefreshCw, Smartphone, Zap } from "lucide-react";
 import Image from "next/image";
 import { useState, type ReactNode } from "react";
 import { PillTabs } from "./pill-tabs";
 
-/** "How it works": four steps, one panel at a time. */
+/** "How it works": three steps, one panel at a time. */
 export function FlowTabs({
   holdHours,
   children,
@@ -15,23 +15,9 @@ export function FlowTabs({
 }) {
   const steps = [
     {
-      id: "list",
-      label: "List & share",
-      Icon: Link2,
-      image: "/images/landing/seller.webp",
-      alt: "A seller photographing clothes for her shop",
-      title: "A shop link you can drop anywhere",
-      body: "Sign up with your email, add an item with up to four photos, a naira price and how many you have. Share your shop or product link on WhatsApp, Instagram or X.",
-      points: [
-        "No password: sign in with an emailed link",
-        "Buyers check out as guests, no account",
-        "Every link gets a preview card with photo and price",
-      ],
-    },
-    {
       id: "lock",
-      label: "Lock on Fiber",
-      Icon: Lock,
+      label: "Buy with Protection",
+      Icon: Zap,
       image: "/images/landing/step-pay.webp",
       alt: "A buyer smiling at his phone after paying",
       title: "The money is locked, not sent",
@@ -44,8 +30,8 @@ export function FlowTabs({
     },
     {
       id: "scan",
-      label: "Meet & scan",
-      Icon: ScanLine,
+      label: "Scan to Settle",
+      Icon: Smartphone,
       image: "/images/landing/step-scan.webp",
       alt: "A phone showing a code ready to be scanned",
       title: "Check the item, then show the code",
@@ -58,8 +44,8 @@ export function FlowTabs({
     },
     {
       id: "settle",
-      label: "Settle or refund",
-      Icon: RotateCcw,
+      label: "Auto-Refund",
+      Icon: RefreshCw,
       image: "/images/landing/step-meet.webp",
       alt: "A rider on a scooter carrying an order",
       title: "No handover, no money moves",
@@ -71,7 +57,7 @@ export function FlowTabs({
       ],
     },
   ];
-  const [value, setValue] = useState(steps[1].id);
+  const [value, setValue] = useState(steps[0].id);
   const s = steps.find((x) => x.id === value)!;
   const n = steps.indexOf(s) + 1;
 
@@ -110,7 +96,8 @@ export function FlowTabs({
         </div>
         <div className="flex flex-col justify-center gap-5 px-3 pb-5 md:px-2 md:py-8 md:pr-10">
           <span className="num text-caption font-medium uppercase tracking-[0.18em] text-text-3">
-            Step {String(n).padStart(2, "0")} / 04
+            Step {String(n).padStart(2, "0")} /{" "}
+            {String(steps.length).padStart(2, "0")}
           </span>
           <h3 className="text-[28px] font-semibold leading-[1.1] tracking-[-0.03em] text-text sm:text-[34px]">
             {s.title}

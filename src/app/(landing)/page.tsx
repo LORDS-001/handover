@@ -50,30 +50,24 @@ function Display({
     <Tag
       id={id}
       className={cn(
-        "font-semibold tracking-[-0.045em] text-balance",
+        "font-display font-normal tracking-[-0.045em] text-balance",
         className,
       )}
     >
-      <span className="block text-text-3 md:whitespace-nowrap">{lead}</span>
+      <span className="block bg-gradient-to-b from-[#8b919c] to-[#3d424c] bg-clip-text pb-[0.04em] text-transparent md:whitespace-nowrap dark:from-[#6b7280] dark:to-[#c3c8d1]">
+        {lead}
+      </span>
       <span className="block text-text md:whitespace-nowrap">{point}</span>
     </Tag>
   );
 }
 
 /** Soft cloud haze: blurred blobs over a cool base. Decorative only. */
-function Clouds({ variant = "hero" }: { variant?: "hero" | "cta" }) {
-  const blobs =
-    variant === "hero"
-      ? [
-          "left-[-12%] top-[-10%] h-[440px] w-[640px]",
-          "right-[-10%] top-[6%] h-[400px] w-[560px]",
-          "left-1/2 top-[14%] h-[540px] w-[920px] -translate-x-1/2",
-          "left-[-6%] bottom-[2%] h-[320px] w-[112%]",
-        ]
-      : [
-          "left-[-10%] top-[-20%] h-[360px] w-[620px]",
-          "right-[-12%] bottom-[-30%] h-[420px] w-[700px]",
-        ];
+function Clouds() {
+  const blobs = [
+    "left-[-10%] top-[-20%] h-[360px] w-[620px]",
+    "right-[-12%] bottom-[-30%] h-[420px] w-[700px]",
+  ];
   return (
     <div
       aria-hidden
@@ -179,42 +173,39 @@ export default function Landing() {
       config.RUSD_DECIMALS,
     ),
     shop: "tola-thrift",
-    stock: 2,
+    seller: "Tola",
+    sellerAvatar: "/images/sellers/tola-avatar.webp",
   };
 
   return (
     <main id="main">
       {/* ── Hero ── */}
       <div className="relative">
-        <section className="relative isolate overflow-hidden bg-gradient-to-b from-[#d2d7e0] via-[#dde1e8] to-band dark:from-[#0a0d13] dark:via-[#0b0e15] dark:to-band">
-          <Clouds />
+        <section className="relative isolate overflow-hidden bg-[#dde4ed] dark:bg-[#0b0e15]">
+          {/* Soft light behind the headline */}
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[620px] bg-[radial-gradient(ellipse_55%_50%_at_50%_28%,rgb(255_255_255/0.7),transparent_72%),linear-gradient(to_bottom,#e7eaef,#dde4ed_80%)] dark:bg-[radial-gradient(ellipse_60%_55%_at_50%_30%,rgb(60_198_138/0.08),transparent_70%),linear-gradient(to_bottom,#0d1017,#0b0e15)]"
+          />
           <LandingNav />
-          <div className="relative z-10 mx-auto flex max-w-[1040px] flex-col items-center px-5 pt-12 text-center sm:pt-16">
-            <Eyebrow>Pay with protection · Fiber Network</Eyebrow>
+          <div className="relative z-10 mx-auto flex max-w-[1040px] flex-col items-center px-5 pt-14 text-center sm:pt-[72px]">
+            <Eyebrow className="text-[#3a3f4a] dark:text-[#c3c8d1]">
+              The no-escrow social marketplace
+            </Eyebrow>
             <Display
               as="h1"
-              lead="No escrow company."
-              point="Paid only at handover."
-              className="mt-5 text-[clamp(40px,6.4vw,84px)] leading-[0.98]"
+              lead="Locked on Fiber."
+              point="Released at Handover."
+              className="mt-5 text-[clamp(42px,5.7vw,82px)] leading-[1]"
             />
-            <p className="mt-6 max-w-[560px] text-[16px] leading-[26px] text-text-2 sm:text-[17px] sm:leading-[28px]">
-              The buyer&apos;s phone makes a secret code and the payment is
-              locked on Fiber Network against it. The seller is paid when they
-              scan that code at the handover. If it never happens, the money
-              goes back on its own.
+            <p className="mt-5 max-w-[540px] text-[15px] leading-[24px] text-[#4a4f5a] sm:text-[16px] sm:leading-[26px] dark:text-[#b9bfca]">
+              A social marketplace where the buyer&apos;s payment locks on Fiber
+              Network and is released only at the physical handover. No escrow
+              company holding your money.
             </p>
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-              <Link href="/signup" className={brandPill}>
-                Create your shop link
-              </Link>
-              <Link
-                href="#how"
-                className={cn(pill, "text-text hover:bg-surface/50")}
-              >
-                See how it works
-                <ArrowDown size={16} aria-hidden />
-              </Link>
-            </div>
+            <Link href="/signup" className={cn(brandPill, "mt-8")}>
+              Start Selling Safely
+            </Link>
           </div>
           <HeroStage
             product={product}
@@ -229,7 +220,7 @@ export default function Landing() {
         <a
           href="#how"
           aria-label="Scroll to how it works"
-          className="absolute bottom-0 left-1/2 z-20 grid size-[72px] -translate-x-1/2 translate-y-1/2 place-items-center rounded-full bg-ink text-on-ink shadow-[0_18px_40px_-12px_rgb(16_19_26/0.55)] ring-8 ring-band transition-transform hover:translate-y-[calc(50%+2px)] sm:size-[84px]"
+          className="absolute bottom-0 left-1/2 z-20 grid size-[72px] -translate-x-1/2 translate-y-1/2 place-items-center rounded-full bg-[#111318] text-white shadow-[0_18px_40px_-12px_rgb(16_19_26/0.55)] ring-8 ring-bg transition-transform hover:translate-y-[calc(50%+2px)] sm:size-[84px] dark:bg-[#e9ecf2] dark:text-[#0a0c11]"
         >
           <ArrowDown size={22} aria-hidden />
         </a>
@@ -239,7 +230,7 @@ export default function Landing() {
       <section
         id="how"
         aria-labelledby="how-title"
-        className="scroll-mt-4 bg-band px-5 pb-24 pt-24 sm:px-8 sm:pt-28"
+        className="scroll-mt-4 bg-bg px-5 pb-24 pt-24 sm:px-8 sm:pt-28"
       >
         <div className="mx-auto max-w-[1180px]">
           <FlowTabs holdHours={holdHours}>
@@ -247,8 +238,8 @@ export default function Landing() {
               <Eyebrow>How it works</Eyebrow>
               <Display
                 id="how-title"
-                lead="One code moves the money."
-                point="Nothing else can."
+                lead="Payment Locks on Fiber."
+                point="Releases Only at Handover."
                 className="mt-4 text-[clamp(34px,5vw,60px)] leading-[1]"
               />
             </div>
@@ -260,7 +251,7 @@ export default function Landing() {
       <section
         id="why"
         aria-labelledby="why-title"
-        className="scroll-mt-4 px-5 py-24 sm:px-8 sm:py-28"
+        className="scroll-mt-4 bg-band px-5 py-24 sm:px-8 sm:py-28"
       >
         <div className="mx-auto max-w-[1180px]">
           <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr] lg:items-end">
@@ -314,7 +305,7 @@ export default function Landing() {
                   <tr key={label}>
                     <th
                       scope="row"
-                      className="border-t border-text-3/20 py-5 pr-4 align-top text-caption font-medium uppercase tracking-[0.14em] text-text-3"
+                      className="border-t border-text-3/20 py-5 pr-4 align-top text-caption font-medium uppercase tracking-[0.14em] text-text-2"
                     >
                       {label}
                     </th>
@@ -360,7 +351,7 @@ export default function Landing() {
       <section
         id="who"
         aria-labelledby="who-title"
-        className="scroll-mt-4 bg-band px-5 py-24 sm:px-8 sm:py-28"
+        className="scroll-mt-4 px-5 py-24 sm:px-8 sm:py-28"
       >
         <div className="mx-auto max-w-[1180px]">
           <PersonaSwitch>
@@ -389,7 +380,7 @@ export default function Landing() {
               <Eyebrow className="text-white/60">Under the hood</Eyebrow>
               <h2
                 id="hood-title"
-                className="mt-4 text-[clamp(34px,5vw,60px)] font-semibold leading-[1] tracking-[-0.045em] text-balance"
+                className="mt-4 font-display text-[clamp(34px,5vw,60px)] font-normal leading-[1] tracking-[-0.045em] text-balance"
               >
                 <span className="block text-white/60">
                   The lock isn&apos;t a promise.
@@ -468,7 +459,7 @@ export default function Landing() {
         className="px-3 pb-3 sm:px-4 sm:pb-4"
       >
         <div className="relative isolate overflow-hidden rounded-[28px] bg-gradient-to-b from-[#dde1e9] to-[#eceff4] px-5 py-24 text-center sm:py-32 dark:from-[#0d1017] dark:to-[#0a0d13]">
-          <Clouds variant="cta" />
+          <Clouds />
           <Eyebrow>Start selling</Eyebrow>
           <Display
             id="cta-title"
