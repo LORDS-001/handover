@@ -72,7 +72,7 @@ const PERSONAS = [
       ],
       [
         "Today, on testnet",
-        "Payments come from a hosted test wallet for now. Paying from your own Fiber wallet is next.",
+        "Pay from the hosted test wallet in one tap, or scan the invoice with your own Fiber wallet.",
       ],
     ],
   },

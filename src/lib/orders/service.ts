@@ -200,6 +200,9 @@ export class OrderService {
     const result = await this.escrow.payFromDemoWallet(order.invoice_address);
     this.log(orderId, "payment_sent", { status: result.status, error: result.error });
     if (result.status === "Failed") {
+      // The buyer may have paid the same invoice from their own Fiber wallet meanwhile.
+      const latest = await this.reconcile(orderId);
+      if (latest.state === "locked") return latest;
       throw new OrderError("payment_failed", "The payment didn't go through. Nothing was charged. Try again.");
     }
     return this.reconcile(orderId);

@@ -1,4 +1,5 @@
 import "server-only";
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { AuthService, SESSION_TTL_MS, type SessionSeller } from "@/lib/auth";
 import { getConfig } from "@/lib/config";
@@ -26,6 +27,8 @@ export function sessionCookie(value: string) {
 /** The signed-in email, or null. Request-time: call inside Suspense or after connection(). */
 export async function sessionEmail(): Promise<string | null> {
   const id = (await cookies()).get(SESSION_COOKIE)?.value;
+  // The session check reads the clock and the database; tell Next.js this is request-time work.
+  await io();
   return authService().sessionEmail(id);
 }
 

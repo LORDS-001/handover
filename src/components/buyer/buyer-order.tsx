@@ -14,6 +14,7 @@ import type { OrderState } from "@/lib/orders/state";
 import { formatDateTime, formatSpan } from "@/lib/time";
 import { formatDuration, useNow } from "./countdown";
 import { LockedPanel } from "./locked-panel";
+import { OwnWalletPay } from "./own-wallet-pay";
 
 export type BuyerOrderData = BuyerOrderView;
 
@@ -75,7 +76,15 @@ function Outcome({
 }
 
 /** PRD B3: awaiting payment, e.g. the buyer left checkout before paying. */
-function AwaitingPayment({ order, onChange }: { order: BuyerOrderData; onChange: (o: BuyerOrderData) => void }) {
+function AwaitingPayment({
+  order,
+  preview,
+  onChange,
+}: {
+  order: BuyerOrderData;
+  preview?: boolean;
+  onChange: (o: BuyerOrderData) => void;
+}) {
   const now = useNow();
   const [paying, setPaying] = useState(false);
   const [cancelling, setCancelling] = useState(false);
@@ -132,6 +141,7 @@ function AwaitingPayment({ order, onChange }: { order: BuyerOrderData; onChange:
               >
                 Pay {formatNaira(order.amountNaira)} from the demo wallet
               </Button>
+              {!preview && order.invoiceAddress && <OwnWalletPay invoice={order.invoiceAddress} />}
               <Button
                 variant="ghost"
                 block
@@ -205,7 +215,7 @@ export function BuyerOrder({
   switch (order.state) {
     case "created":
     case "awaiting_payment":
-      body = <AwaitingPayment order={order} onChange={setOrder} />;
+      body = <AwaitingPayment order={order} preview={preview} onChange={setOrder} />;
       break;
     case "locked": {
       const ended = now !== null && order.expiresAt !== null && now >= order.expiresAt;

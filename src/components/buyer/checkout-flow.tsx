@@ -17,6 +17,7 @@ import { ASSET, formatNaira, formatRusd } from "@/lib/money";
 import type { BuyerOrderView } from "@/lib/orders/buyer-view";
 import { generatePreimage, paymentHashFor } from "@/lib/secret";
 import { LockedPanel, type LockedOrder } from "./locked-panel";
+import { OwnWalletPay } from "./own-wallet-pay";
 
 export interface CheckoutProduct {
   id: string;
@@ -86,6 +87,8 @@ export function CheckoutFlow({
   const [error, setError] = useState<string | null>(null);
   const [soldOut, setSoldOut] = useState(false);
   const [balance, setBalance] = useDemoWallet(rusdDecimals);
+  const [invoice, setInvoice] = useState<string | null>(null);
+  const [watchOwnWallet, setWatchOwnWallet] = useState(false);
 
   const price = BigInt(product.priceRusd);
   const enough = balance >= price;
@@ -107,7 +110,8 @@ export function CheckoutFlow({
         source: readRef(),
       }));
       saveCode(id, code); // on this device before any money moves
-      await api(`/api/orders/${id}/commit`, { paymentHash: hash });
+      const { order: committed } = await api<{ order: BuyerOrderView }>(`/api/orders/${id}/commit`, { paymentHash: hash });
+      setInvoice(committed.invoiceAddress);
       setOrderId(id);
       setStep("pay");
     } catch (e) {
@@ -119,6 +123,41 @@ export function CheckoutFlow({
       setBusy(false);
     }
   };
+
+  const showLocked = (o: BuyerOrderView) => {
+    setOrder({
+      id: o.id,
+      amountNaira: o.amountNaira,
+      item: o.product.title,
+      sellerName: o.seller.name,
+      lockedAt: o.lockedAt ?? Date.now(),
+      expiresAt: o.expiresAt ?? Date.now() + holdHours * 3_600_000,
+      paymentHash: o.paymentHash,
+    });
+    setStep("locked");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  // Paying from their own Fiber wallet: watch the order while that panel is open.
+  useEffect(() => {
+    if (!watchOwnWallet || step !== "pay" || !orderId) return;
+    let stopped = false;
+    const timer = setInterval(async () => {
+      try {
+        const { order: o } = await api<{ order: BuyerOrderView }>(`/api/orders/${orderId}`);
+        if (stopped) return;
+        if (o.state === "locked") showLocked(o);
+        else if (o.state !== "awaiting_payment") router.push(`/o/${o.id}`);
+      } catch {
+        /* keep waiting */
+      }
+    }, 3000);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- showLocked only reads stable props
+  }, [watchOwnWallet, step, orderId]);
 
   /** B4: pay from the demo wallet, then wait for the seller's node to report the payment as held. */
   const pay = async () => {
@@ -136,17 +175,7 @@ export function CheckoutFlow({
       }
       if (o.state === "locked") {
         setBalance(balance - price);
-        setOrder({
-          id: o.id,
-          amountNaira: o.amountNaira,
-          item: o.product.title,
-          sellerName: o.seller.name,
-          lockedAt: o.lockedAt ?? Date.now(),
-          expiresAt: o.expiresAt ?? Date.now() + holdHours * 3_600_000,
-          paymentHash: o.paymentHash,
-        });
-        setStep("locked");
-        window.scrollTo({ top: 0, behavior: "smooth" });
+        showLocked(o);
       } else if (o.state === "awaiting_payment") {
         // Still on its way. The order page keeps watching and shows the lock when it lands.
         router.push(`/o/${o.id}`);
@@ -256,6 +285,7 @@ export function CheckoutFlow({
 
       {(step === "pay" || step === "paying") && (
         <section className="flex flex-col gap-5 rounded-card bg-surface p-5 shadow-1 sm:p-6 dark:border dark:border-border">
+          <h1 className="sr-only">Pay for {product.title}</h1>
           <div className="flex items-start gap-3 rounded-stat bg-success-soft px-4 py-3">
             <KeyRound size={18} className="mt-0.5 shrink-0 text-success" aria-hidden />
             <p className="text-small text-text">
@@ -319,6 +349,7 @@ export function CheckoutFlow({
               {error}
             </p>
           )}
+          {!simulated && invoice && step === "pay" && <OwnWalletPay invoice={invoice} onToggle={setWatchOwnWallet} />}
           <p className="text-center text-caption text-text-3">Test funds only. Nothing is charged.</p>
         </section>
       )}
