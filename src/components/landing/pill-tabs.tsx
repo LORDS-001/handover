@@ -81,7 +81,7 @@ export function PillTabs({
               "inline-flex h-11 items-center gap-2 rounded-full border px-5 text-body font-medium transition-colors",
               selected
                 ? "border-ink bg-ink text-on-ink"
-                : "border-text-3/30 bg-transparent text-text hover:border-text-3/60 hover:bg-surface/60",
+                : "border-border bg-surface text-text shadow-[0_1px_2px_rgb(16_19_26/0.04)] hover:border-text-3/50",
             )}
           >
             {t.icon}
