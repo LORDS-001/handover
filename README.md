@@ -75,6 +75,8 @@ npm run seed:demo                   # optional: 5 demo shops, 24 products, order
 npm run dev                         # http://localhost:3000
 ```
 
+For a live Fiber deployment that needs demo listings without simulated order history, run `npm run seed:demo -- --catalog-only`. This adds only the five clearly labelled demo shops and their products, and refuses to duplicate existing demo shops. Run it as the app user with the production environment loaded; do not use the full seed against a live Fiber database.
+
 Without SMTP settings, the sign-in page shows the link on screen in development. Set `DEMO_SIGNIN=1` to get a "Look around the demo shop" button.
 
 Checks:

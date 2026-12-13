@@ -3,6 +3,7 @@
  * has something to show before real orders exist.
  *
  *   npm run seed:demo
+ *   npm run seed:demo -- --catalog-only  (shops and products only; safe for Fiber mode)
  *
  * These orders never touched Fiber. Each one carries a `seeded_demo_data` event,
  * and only the fixed HO-DEMO* orders have payment hashes (from src/data/demo-codes.ts).
@@ -22,9 +23,15 @@ import { paymentHashFor } from "../src/lib/secret";
 
 const config = getConfig();
 const db = openDatabase(config.DATABASE_PATH);
+const catalogOnly = process.argv.includes("--catalog-only");
 
-if ((db.prepare("SELECT COUNT(*) AS n FROM sellers").get() as { n: number }).n > 0) {
-  console.error(`${config.DATABASE_PATH} already has sellers. Delete the file to reseed.`);
+const existingDemoSellers = (db.prepare("SELECT COUNT(*) AS n FROM sellers WHERE id LIKE 'SL-DEMO%'").get() as { n: number }).n;
+if (existingDemoSellers > 0) {
+  console.error(`${config.DATABASE_PATH} already contains demo shops. Refusing to duplicate them.`);
+  process.exit(1);
+}
+if (!catalogOnly && (db.prepare("SELECT COUNT(*) AS n FROM sellers").get() as { n: number }).n > 0) {
+  console.error(`${config.DATABASE_PATH} already has sellers. Use --catalog-only to add demo shops without orders.`);
   process.exit(1);
 }
 
@@ -78,7 +85,7 @@ const SELLERS: SellerSeed[] = [
     slug: "tola-thrift",
     avatar: "tola-avatar.webp",
     cover: "tola-cover.webp",
-    name: "Tola Thrift",
+    name: "Tola Thrift (Demo)",
     bio: "Curated thrift from Yaba market. Pickup in Yaba or rider drop-off across Lagos.",
     location: "Yaba, Lagos",
     verified: true,
@@ -103,7 +110,7 @@ const SELLERS: SellerSeed[] = [
     slug: "lekki-gadgets",
     avatar: "lekki-avatar.webp",
     cover: "lekki-cover.webp",
-    name: "Lekki Gadgets",
+    name: "Lekki Gadgets (Demo)",
     bio: "UK-used phones and accessories, tested before sale. Meet at our Lekki Phase 1 shop.",
     location: "Lekki, Lagos",
     verified: true,
@@ -125,7 +132,7 @@ const SELLERS: SellerSeed[] = [
     slug: "mama-ada-kitchen",
     avatar: "ada-avatar.webp",
     cover: "ada-cover.webp",
-    name: "Mama Ada's Kitchen",
+    name: "Mama Ada's Kitchen (Demo)",
     bio: "Home-cooked party trays and soups. Order a day ahead. Pickup in Surulere.",
     location: "Surulere, Lagos",
     verified: false,
@@ -146,7 +153,7 @@ const SELLERS: SellerSeed[] = [
     slug: "glow-by-kemi",
     avatar: "kemi-avatar.webp",
     cover: "kemi-cover.webp",
-    name: "Glow by Kemi",
+    name: "Glow by Kemi (Demo)",
     bio: "Skincare made for Nigerian weather. Shea, black soap and gentle actives.",
     location: "Ikeja, Lagos",
     verified: true,
@@ -167,7 +174,7 @@ const SELLERS: SellerSeed[] = [
     slug: "ikoyi-home-co",
     avatar: "ikoyi-avatar.webp",
     cover: "ikoyi-cover.webp",
-    name: "Ikoyi Home Co.",
+    name: "Ikoyi Home Co. (Demo)",
     bio: "Handwoven baskets, rattan and small furniture from Nigerian makers.",
     location: "Ikoyi, Lagos",
     verified: false,
@@ -193,7 +200,7 @@ const SOURCES = [
 const buyer = () => `buyer-${String(Math.floor(Math.pow(rand(), 1.8) * 260)).padStart(3, "0")}@demo.handover`;
 
 async function main() {
-  const hashes = Object.fromEntries(
+  const hashes = catalogOnly ? {} : Object.fromEntries(
     await Promise.all(Object.entries(DEMO_CODES).map(async ([id, code]) => [id, await paymentHashFor(code)] as const)),
   );
 
@@ -215,12 +222,12 @@ async function main() {
   let orders = 0;
   db.transaction(() => {
     for (const [sIndex, s] of SELLERS.entries()) {
-      const start = now - s.historyDays * DAY;
+      const start = catalogOnly ? now : now - s.historyDays * DAY;
       db.prepare(
         `INSERT INTO sellers (id, email, handle, shop_slug, display_name, bio, created_at, location, verified, avatar_url, cover_url)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).run(
-        s.id, s.email, s.handle, s.slug, s.name, s.bio, start - 20 * DAY, s.location, s.verified ? 1 : 0,
+        s.id, s.email, s.handle, s.slug, s.name, s.bio, start - 20 * DAY, s.location, !catalogOnly && s.verified ? 1 : 0,
         `/images/sellers/${s.avatar}`, `/images/sellers/${s.cover}`,
       );
 
@@ -238,6 +245,8 @@ async function main() {
         );
         return id;
       });
+
+      if (catalogOnly) continue;
 
       const add = (
         createdAt: number,
@@ -301,15 +310,17 @@ async function main() {
     }
 
     // Tola follows two other sellers (Following page).
-    const follow = db.prepare("INSERT INTO follows (follower_id, seller_id, created_at) VALUES (?, ?, ?)");
-    follow.run("SL-DEMO0001", "SL-DEMO0002", now - 40 * DAY);
-    follow.run("SL-DEMO0001", "SL-DEMO0004", now - 12 * DAY);
+    if (!catalogOnly) {
+      const follow = db.prepare("INSERT INTO follows (follower_id, seller_id, created_at) VALUES (?, ?, ?)");
+      follow.run("SL-DEMO0001", "SL-DEMO0002", now - 40 * DAY);
+      follow.run("SL-DEMO0001", "SL-DEMO0004", now - 12 * DAY);
+    }
   })();
 
   console.log(
-    `Seeded ${SELLERS.length} sellers, ${SELLERS.reduce((n, s) => n + s.products.length, 0)} products and ${orders} orders into ${config.DATABASE_PATH}`,
+    `Seeded ${SELLERS.length} ${catalogOnly ? "demo shops" : "sellers"}, ${SELLERS.reduce((n, s) => n + s.products.length, 0)} products and ${orders} orders into ${config.DATABASE_PATH}`,
   );
-  console.log("Demo orders: HO-DEMOLCK1..3 (locked), HO-DEMOPAY1, HO-DEMODONE, HO-DEMORFND");
+  if (!catalogOnly) console.log("Demo orders: HO-DEMOLCK1..3 (locked), HO-DEMOPAY1, HO-DEMODONE, HO-DEMORFND");
 }
 
 main();
