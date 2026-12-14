@@ -55,3 +55,67 @@ describe("demo wallet status", () => {
     expect(disabled.ready).toBe(false);
   });
 });
+
+describe("demo wallet link to the platform node", () => {
+  const ready = [channel({ state_name: "ChannelReady" }, BigInt(300))];
+
+  function linkedEscrow(opts: { connected: boolean; reconnects: boolean; reportsPubkeys?: boolean; alone?: boolean }) {
+    const state = { connected: opts.connected, dialed: [] as unknown[], paid: 0 };
+    const e = new FiberEscrow(config);
+    e.reconnectTiming = { waitMs: 20, pollMs: 5, settleMs: 0 };
+    const peer = (pubkey: string) => (opts.reportsPubkeys === false ? { peer_id: "Qm" } : { pubkey });
+    Object.assign(e, {
+      seller: { nodeInfo: async () => ({ pubkey: "02aa", addresses: ["/ip4/0.0.0.0/tcp/8228/p2p/QmX"] }) },
+      buyer: {
+        listChannels: async () => ({ channels: ready }),
+        listPeers: async () => ({ peers: state.connected ? [peer("02aa")] : opts.alone ? [] : [peer("03ff")] }),
+        connectPeer: async (p: unknown) => {
+          state.dialed.push(p);
+          if (opts.reconnects) state.connected = true;
+          return null;
+        },
+        sendPayment: async () => {
+          state.paid++;
+          return { status: "Inflight" };
+        },
+      },
+    });
+    return { e, state };
+  }
+
+  it("leaves a connected wallet alone", async () => {
+    const { e, state } = linkedEscrow({ connected: true, reconnects: true });
+    expect((await e.demoWallet()).ready).toBe(true);
+    expect(state.dialed).toEqual([]);
+  });
+
+  it("reconnects after a restart, on the platform node's local P2P port", async () => {
+    const { e, state } = linkedEscrow({ connected: false, reconnects: true });
+    expect(await e.demoWallet()).toEqual({ ready: true, spendable: BigInt(300) });
+    expect(state.dialed).toEqual([{ address: "/ip4/127.0.0.1/tcp/8228" }]);
+  });
+
+  it("reconnects when the wallet is connected to nobody at all (right after a restart)", async () => {
+    const { e, state } = linkedEscrow({ connected: false, reconnects: true, alone: true, reportsPubkeys: false });
+    expect((await e.demoWallet()).ready).toBe(true);
+    expect(state.dialed).toHaveLength(1);
+  });
+
+  it("reconnects before paying", async () => {
+    const { e, state } = linkedEscrow({ connected: false, reconnects: true });
+    await e.payFromDemoWallet("fibt1...");
+    expect(state.dialed).toHaveLength(1);
+    expect(state.paid).toBe(1);
+  });
+
+  it("reports it can't pay when the nodes won't reconnect", async () => {
+    const { e } = linkedEscrow({ connected: false, reconnects: false });
+    expect(await e.demoWallet()).toMatchObject({ ready: false, reason: "not_connected" });
+  });
+
+  it("doesn't block payments when the node doesn't report peer pubkeys", async () => {
+    const { e, state } = linkedEscrow({ connected: false, reconnects: false, reportsPubkeys: false });
+    expect((await e.demoWallet()).ready).toBe(true);
+    expect(state.dialed).toEqual([]);
+  });
+});
