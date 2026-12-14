@@ -2,7 +2,7 @@ import "server-only";
 import { PLATFORM_FEE_RATE } from "@/lib/catalog";
 import type { DB } from "@/lib/db";
 import type { OrderSource } from "@/lib/orders/service";
-import type { OrderState } from "@/lib/orders/state";
+import type { ClosedBy, OrderState } from "@/lib/orders/state";
 
 /* ── View models (what pages receive; keep stable when the backend lands) ── */
 
@@ -65,6 +65,8 @@ export interface OrderView {
   expiresAt: number | null;
   completedAt: number | null;
   closedAt: number | null;
+  /** Who ended it: the seller (scan or refund), the buyer (confirmed delivery) or the hold running out. */
+  closedBy: ClosedBy | null;
   product: { id: string; title: string; category: string; imageUrl: string | null };
   seller: SellerSummary;
 }
@@ -259,6 +261,7 @@ type OrderRowJoined = {
   expires_at: number | null;
   completed_at: number | null;
   closed_at: number | null;
+  closed_by: ClosedBy | null;
   product_id: string;
   product_title: string;
   product_category: string;
@@ -281,6 +284,7 @@ const toOrder = (r: OrderRowJoined): OrderView => ({
   expiresAt: r.expires_at,
   completedAt: r.completed_at,
   closedAt: r.closed_at,
+  closedBy: r.closed_by,
   product: { id: r.product_id, title: r.product_title, category: r.product_category, imageUrl: r.product_image },
   seller: toSummary({ ...r, id: r.seller_id, bio: null, cover_url: null, created_at: 0 }),
 });

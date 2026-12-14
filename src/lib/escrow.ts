@@ -1,5 +1,5 @@
 import type { Config } from "./config";
-import { FiberClient, toHex } from "./fiber/client";
+import { FiberClient, fromHex, toHex } from "./fiber/client";
 import type { Hash256, InvoiceStatus, PaymentStatus, Script } from "./fiber/types";
 
 /**
@@ -23,6 +23,19 @@ export interface Escrow {
   payFromDemoWallet(invoiceAddress: string): Promise<{ status: PaymentStatus; error?: string }>;
   /** Whether the hosted wallet can pay right now, and how much. Only real rails implement it. */
   demoWallet?(): Promise<DemoWalletStatus>;
+  /** Seller cash-out, real rails only: read a payment request from the seller's own Fiber wallet... */
+  readPaymentRequest?(invoice: string): Promise<PaymentRequest>;
+  /** ...pay it from the platform node... */
+  sendPayout?(invoice: string): Promise<{ status: PaymentStatus; error?: string }>;
+  /** ...and follow it until it lands or fails. */
+  payoutStatus?(paymentHash: Hash256): Promise<{ status: PaymentStatus; error?: string }>;
+}
+
+export interface PaymentRequest {
+  paymentHash: Hash256;
+  /** Base units; null when the wallet left the amount open. */
+  amount: bigint | null;
+  currency: string;
 }
 
 export interface DemoWalletStatus {
@@ -88,6 +101,25 @@ export class FiberEscrow implements Escrow {
 
   async payFromDemoWallet(invoiceAddress: string) {
     const res = await this.buyer.sendPayment({ invoice: invoiceAddress, timeout: toHex(60) });
+    return { status: res.status, error: res.failed_error ?? undefined };
+  }
+
+  async readPaymentRequest(invoice: string): Promise<PaymentRequest> {
+    const { invoice: parsed } = await this.seller.parseInvoice(invoice);
+    return {
+      paymentHash: parsed.data.payment_hash,
+      amount: parsed.amount ? fromHex(parsed.amount) : null,
+      currency: parsed.currency,
+    };
+  }
+
+  async sendPayout(invoice: string) {
+    const res = await this.seller.sendPayment({ invoice, timeout: toHex(60) });
+    return { status: res.status, error: res.failed_error ?? undefined };
+  }
+
+  async payoutStatus(paymentHash: Hash256) {
+    const res = await this.seller.getPayment(paymentHash);
     return { status: res.status, error: res.failed_error ?? undefined };
   }
 
