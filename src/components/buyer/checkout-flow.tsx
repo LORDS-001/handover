@@ -89,9 +89,26 @@ export function CheckoutFlow({
   const [balance, setBalance] = useDemoWallet(rusdDecimals);
   const [invoice, setInvoice] = useState<string | null>(null);
   const [watchOwnWallet, setWatchOwnWallet] = useState(false);
+  // Real payments: the hosted wallet's actual balance, read from its Fiber node.
+  const [live, setLive] = useState<{ ready: boolean; spendable: bigint } | null>(null);
 
   const price = BigInt(product.priceRusd);
-  const enough = balance >= price;
+  const enough = simulated ? balance >= price : !!live?.ready && live.spendable >= price;
+
+  useEffect(() => {
+    if (simulated || step !== "pay") return;
+    let stopped = false;
+    api<{ demoWallet: { ready: boolean; spendable: string } | null }>("/api/health")
+      .then(({ demoWallet }) => {
+        if (!stopped) setLive({ ready: !!demoWallet?.ready, spendable: BigInt(demoWallet?.spendable ?? "0") });
+      })
+      .catch(() => {
+        if (!stopped) setLive({ ready: false, spendable: BigInt(0) });
+      });
+    return () => {
+      stopped = true;
+    };
+  }, [simulated, step]);
   const stepIndex = step === "review" ? 0 : step === "locked" ? 2 : 1;
 
   /** B1, B2: start the order, make the code here, save it, and send only its hash. */
@@ -174,7 +191,7 @@ export function CheckoutFlow({
         ({ order: o } = await api<{ order: BuyerOrderView }>(`/api/orders/${orderId}`));
       }
       if (o.state === "locked") {
-        setBalance(balance - price);
+        if (simulated) setBalance(balance - price);
         showLocked(o);
       } else if (o.state === "awaiting_payment") {
         // Still on its way. The order page keeps watching and shows the lock when it lands.
@@ -299,21 +316,49 @@ export function CheckoutFlow({
                 <Wallet size={18} className="text-text-2" aria-hidden />
                 Demo wallet
               </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setBalance(balance + BigInt(100) * BigInt(10) ** BigInt(rusdDecimals));
-                  toast(`Added 100 test ${ASSET}`, "info");
-                }}
-                disabled={step === "paying"}
-                className="inline-flex h-8 items-center gap-1 rounded-full bg-surface-2 px-3 text-caption font-medium text-text hover:bg-border disabled:opacity-40"
-              >
-                <Plus size={14} aria-hidden />
-                Top up (test funds)
-              </button>
+              {simulated ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBalance(balance + BigInt(100) * BigInt(10) ** BigInt(rusdDecimals));
+                    toast(`Added 100 test ${ASSET}`, "info");
+                  }}
+                  disabled={step === "paying"}
+                  className="inline-flex h-8 items-center gap-1 rounded-full bg-surface-2 px-3 text-caption font-medium text-text hover:bg-border disabled:opacity-40"
+                >
+                  <Plus size={14} aria-hidden />
+                  Top up (test funds)
+                </button>
+              ) : (
+                <span className="text-caption text-text-2">Shared testnet wallet</span>
+              )}
             </div>
-            <p className="num text-h1 font-bold">{formatRusd(balance, rusdDecimals)}</p>
-            {!enough && <p className="text-small text-danger">Not enough to pay. Top up with test funds first.</p>}
+            {simulated ? (
+              <>
+                <p className="num text-h1 font-bold">{formatRusd(balance, rusdDecimals)}</p>
+                {!enough && <p className="text-small text-danger">Not enough to pay. Top up with test funds first.</p>}
+              </>
+            ) : live === null ? (
+              <p className="flex items-center gap-2 text-small text-text-2" role="status">
+                <Loader2 size={16} className="animate-spin" aria-hidden />
+                Checking the wallet…
+              </p>
+            ) : (
+              <>
+                <p className="num text-h1 font-bold">{formatRusd(live.spendable, rusdDecimals)}</p>
+                {!live.ready ? (
+                  <p className="text-small text-danger" role="alert">
+                    The demo wallet can&apos;t pay right now. You can still pay from your own Fiber wallet below.
+                  </p>
+                ) : (
+                  !enough && (
+                    <p className="text-small text-danger" role="alert">
+                      The demo wallet is running low. Try a cheaper item, or pay from your own Fiber wallet below.
+                    </p>
+                  )
+                )}
+              </>
+            )}
           </div>
 
           <dl className="flex flex-col gap-2 text-small">

@@ -4,6 +4,7 @@
 //   node deploy/fiber.mjs status            addresses to fund, balances, channels
 //   node deploy/fiber.mjs open-channel 1000 buyer node opens a channel to the platform node (amount in CKB)
 //   node deploy/fiber.mjs test-hold          real hold-invoice check: lock+release, then lock+refund
+//   node deploy/fiber.mjs rebalance [CKB]    send money back from the platform side so the demo wallet can keep paying
 //
 // Reads FIBER_SELLER_RPC_URL / FIBER_BUYER_RPC_URL (defaults 127.0.0.1:8227 / :8237) and CKB_RPC_URL.
 import { createHash, randomBytes } from "node:crypto";
@@ -52,8 +53,11 @@ async function onChainBalance(lock) {
 }
 
 async function status() {
-  for (const n of [await node("platform", PLATFORM), await node("buyer", BUYER)]) {
+  const nodes = [await node("platform", PLATFORM), await node("buyer", BUYER)];
+  const balances = {};
+  for (const n of nodes) {
     const bal = await onChainBalance(n.info.default_funding_lock_script);
+    balances[n.label] = bal;
     const { channels } = await rpc(n.url, "list_channels", [{}]);
     console.log(`\n${n.label.toUpperCase()} node  (Fiber ${n.info.version})`);
     console.log(`  Fund this address:  ${n.address}`);
@@ -65,6 +69,64 @@ async function status() {
     }
   }
   console.log("\nFaucet: https://faucet.nervos.org  (paste each address; testnet funds take a minute or two)");
+
+  // One line that says whether checkout's demo wallet can pay, and what to do if not.
+  const [platform] = nodes;
+  const { channels } = await rpc(BUYER, "list_channels", [{ pubkey: platform.info.pubkey }]);
+  const ready = channels.filter((c) => stateName(c) === "ChannelReady");
+  const spendable = ready.reduce((s, c) => s + BigInt(c.local_balance), 0n);
+  let verdict;
+  if (ready.length && spendable >= 50n * SHANNONS) verdict = `YES. The demo wallet can spend ${ckb(spendable)}.`;
+  else if (ready.length) verdict = `LOW. The demo wallet has only ${ckb(spendable)} left. Run: node deploy/fiber.mjs rebalance`;
+  else if (channels.length) verdict = `NOT YET. The channel is ${channels.map(stateName).join(", ")}. Wait a few minutes and run status again.`;
+  else if (balances.buyer !== null && BigInt(balances.buyer ?? 0) < 1200n * SHANNONS)
+    verdict = `NO. The buyer node needs about 1,200 CKB on chain first (has ${ckb(balances.buyer ?? 0)}). Use the faucet.`;
+  else verdict = "NO. There's no channel yet. Run: node deploy/fiber.mjs open-channel 1000";
+  console.log(`\nReady to take payments: ${verdict}`);
+}
+
+/** Completed orders move money to the platform side; send some back so the demo wallet can keep paying. */
+async function rebalance(amountCkb) {
+  await node("platform", PLATFORM); // exits with help if it's down
+  const buyer = await node("buyer", BUYER);
+  const { channels } = await rpc(PLATFORM, "list_channels", [{ pubkey: buyer.info.pubkey }]);
+  const ready = channels.filter((c) => stateName(c) === "ChannelReady");
+  if (!ready.length) {
+    console.error("No ready channel between the two nodes. Run status first.");
+    process.exit(1);
+  }
+  const platformSide = ready.reduce((s, c) => s + BigInt(c.local_balance), 0n);
+  const amount = amountCkb ? BigInt(Math.round(Number(amountCkb))) * SHANNONS : platformSide / 2n;
+  if (amount <= 0n || amount > platformSide) {
+    console.error(`The platform side holds ${ckb(platformSide)}; can't move ${ckb(amount)}.`);
+    process.exit(1);
+  }
+  const preimage = `0x${randomBytes(32).toString("hex")}`;
+  const { invoice_address } = await rpc(BUYER, "new_invoice", [
+    {
+      amount: hex(amount),
+      currency: "Fibt",
+      description: "Handover demo wallet top-up",
+      payment_preimage: preimage,
+      hash_algorithm: "sha256",
+      expiry: hex(600),
+    },
+  ]);
+  console.log(`Moving ${ckb(amount)} from the platform node back to the demo wallet…`);
+  const pay = await rpc(PLATFORM, "send_payment", [{ invoice: invoice_address, timeout: hex(60) }]);
+  for (let i = 0; i < 40; i++) {
+    const p = await rpc(PLATFORM, "get_payment", [{ payment_hash: pay.payment_hash }]);
+    if (p.status === "Success") {
+      console.log("Done. Run status to see the new balances.");
+      return;
+    }
+    if (p.status === "Failed") {
+      console.error(`Failed: ${p.failed_error ?? "unknown error"}`);
+      process.exit(1);
+    }
+    await sleep(1500);
+  }
+  console.error("Still in flight after a minute. Run status later.");
 }
 
 async function openChannel(amountCkb) {
@@ -157,9 +219,9 @@ async function testHold() {
 }
 
 const [cmd, arg] = process.argv.slice(2);
-const run = { status, "open-channel": () => openChannel(arg ?? "1000"), "test-hold": testHold }[cmd];
+const run = { status, "open-channel": () => openChannel(arg ?? "1000"), "test-hold": testHold, rebalance: () => rebalance(arg) }[cmd];
 if (!run) {
-  console.log("Usage: node deploy/fiber.mjs status | open-channel [CKB] | test-hold");
+  console.log("Usage: node deploy/fiber.mjs status | open-channel [CKB] | test-hold | rebalance [CKB]");
   process.exit(1);
 }
 run().catch((e) => {
