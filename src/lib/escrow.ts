@@ -21,7 +21,21 @@ export interface Escrow {
   cancel(paymentHash: Hash256): Promise<void>;
   /** [MOCK wallet] Pay from the hosted buyer-side node. */
   payFromDemoWallet(invoiceAddress: string): Promise<{ status: PaymentStatus; error?: string }>;
+  /** Whether the hosted wallet can pay right now, and how much. Only real rails implement it. */
+  demoWallet?(): Promise<DemoWalletStatus>;
 }
+
+export interface DemoWalletStatus {
+  /** Both nodes answer and the buyer node has a ready channel. */
+  ready: boolean;
+  /** Spendable in the buyer node's ready channels (shannons). */
+  spendable: bigint;
+  /** Why it isn't ready. */
+  reason?: "platform_offline" | "wallet_offline" | "no_channel" | "channel_not_ready";
+}
+
+const channelState = (c: { state: unknown }) =>
+  typeof c.state === "string" ? c.state : ((c.state as { state_name?: string } | null)?.state_name ?? "");
 
 export class FiberEscrow implements Escrow {
   readonly seller: FiberClient;
@@ -75,5 +89,25 @@ export class FiberEscrow implements Escrow {
   async payFromDemoWallet(invoiceAddress: string) {
     const res = await this.buyer.sendPayment({ invoice: invoiceAddress, timeout: toHex(60) });
     return { status: res.status, error: res.failed_error ?? undefined };
+  }
+
+  async demoWallet(): Promise<DemoWalletStatus> {
+    let platformKey: string;
+    try {
+      platformKey = (await this.seller.nodeInfo()).pubkey;
+    } catch {
+      return { ready: false, spendable: BigInt(0), reason: "platform_offline" };
+    }
+    let channels;
+    try {
+      ({ channels } = await this.buyer.listChannels({ pubkey: platformKey }));
+    } catch {
+      return { ready: false, spendable: BigInt(0), reason: "wallet_offline" };
+    }
+    const ready = channels.filter((c) => channelState(c) === "ChannelReady" && c.enabled !== false);
+    if (ready.length === 0) {
+      return { ready: false, spendable: BigInt(0), reason: channels.length ? "channel_not_ready" : "no_channel" };
+    }
+    return { ready: true, spendable: ready.reduce((sum, c) => sum + BigInt(c.local_balance), BigInt(0)) };
   }
 }
