@@ -104,6 +104,14 @@ export interface NodeInfo {
   [key: string]: unknown;
 }
 
+/** One entry of list_peers. Field names vary by fnn version, so all are optional. */
+export interface PeerInfo {
+  pubkey?: Pubkey;
+  peer_id?: string;
+  address?: string;
+  [key: string]: unknown;
+}
+
 export interface Channel {
   channel_id: Hash256;
   is_public: boolean;

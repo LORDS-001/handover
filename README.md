@@ -135,6 +135,7 @@ The script is safe to rerun. It keeps keys, settings and data. **Back up** `/var
 
 - `node deploy/fiber.mjs status` ends with **"Ready to take payments: YES / NO / NOT YET / LOW"** and, if it isn't yes, the next command to run.
 - `https://<your-site>/api/health` shows the same from the outside. You get the payment mode, whether the hosted wallet can pay, and its balance. Checkout uses it to show the wallet's real balance.
+- **After a restart** (including rerunning the setup script), the demo wallet loses its link to the platform node. The app reconnects it before paying, and `status` reconnects it too (or run `node deploy/fiber.mjs reconnect`).
 - **Completed orders drain the demo wallet.** Each sale moves CKB from the buyer side of the channel to the platform side. When `status` says LOW, run `node deploy/fiber.mjs rebalance` to send half of it back (or `rebalance 300` for a set amount).
 - **Testing seller cash-out:** `node deploy/fiber.mjs wallet-invoice 5` prints a payment request from the demo-wallet node. Paste it into Dashboard → Wallet → Cash out. The 5 CKB goes back to the demo wallet.
 - **Testers waiting for a refund:** set `ORDER_HOLD_HOURS=1` in `/etc/handover/handover.env` and rerun the script. Unhandled orders then refund after an hour instead of 12. Keep `INVOICE_FINAL_EXPIRY_HOURS` at least 2 hours above it.

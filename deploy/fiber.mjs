@@ -6,6 +6,7 @@
 //   node deploy/fiber.mjs test-hold          real hold-invoice check: lock+release, then lock+refund
 //   node deploy/fiber.mjs rebalance [CKB]    send money back from the platform side so the demo wallet can keep paying
 //   node deploy/fiber.mjs wallet-invoice 5   a payment request from the demo-wallet node, to test seller cash-out
+//   node deploy/fiber.mjs reconnect          reconnect the demo wallet to the platform node (status does this too)
 //
 // Reads FIBER_SELLER_RPC_URL / FIBER_BUYER_RPC_URL (defaults 127.0.0.1:8227 / :8237) and CKB_RPC_URL.
 import { createHash, randomBytes } from "node:crypto";
@@ -73,11 +74,14 @@ async function status() {
 
   // One line that says whether checkout's demo wallet can pay, and what to do if not.
   const [platform] = nodes;
+  const linked = await connectNodes(platform);
   const { channels } = await rpc(BUYER, "list_channels", [{ pubkey: platform.info.pubkey }]);
   const ready = channels.filter((c) => stateName(c) === "ChannelReady");
   const spendable = ready.reduce((s, c) => s + BigInt(c.local_balance), 0n);
   let verdict;
-  if (ready.length && spendable >= 50n * SHANNONS) verdict = `YES. The demo wallet can spend ${ckb(spendable)}.`;
+  if (ready.length && linked === false)
+    verdict = "NO. The two nodes are disconnected and didn't reconnect. Check both are running: sudo systemctl status fiber-platform fiber-buyer";
+  else if (ready.length && spendable >= 50n * SHANNONS) verdict = `YES. The demo wallet can spend ${ckb(spendable)}.`;
   else if (ready.length) verdict = `LOW. The demo wallet has only ${ckb(spendable)} left. Run: node deploy/fiber.mjs rebalance`;
   else if (channels.length) verdict = `NOT YET. The channel is ${channels.map(stateName).join(", ")}. Wait a few minutes and run status again.`;
   else if (balances.buyer !== null && BigInt(balances.buyer ?? 0) < 1200n * SHANNONS)
@@ -88,8 +92,9 @@ async function status() {
 
 /** Completed orders move money to the platform side; send some back so the demo wallet can keep paying. */
 async function rebalance(amountCkb) {
-  await node("platform", PLATFORM); // exits with help if it's down
+  const platformNode = await node("platform", PLATFORM); // exits with help if it's down
   const buyer = await node("buyer", BUYER);
+  await connectNodes(platformNode);
   const { channels } = await rpc(PLATFORM, "list_channels", [{ pubkey: buyer.info.pubkey }]);
   const ready = channels.filter((c) => stateName(c) === "ChannelReady");
   if (!ready.length) {
@@ -210,6 +215,7 @@ async function holdOnce(amount, finish) {
 
 async function testHold() {
   const amount = 10n * SHANNONS;
+  await connectNodes(await node("platform", PLATFORM));
   console.log("1) Lock 10 CKB, then release it (a completed handover):");
   const a = await holdOnce(amount, "release");
   console.log("\n2) Lock 10 CKB, then refund it (a handover that didn't happen):");
@@ -245,10 +251,48 @@ async function walletInvoice(amountCkb) {
   console.log(invoice_address);
 }
 
+/**
+ * After either node restarts (the setup script restarts both), the demo wallet loses its link to
+ * the platform node. Channels still say ChannelReady, but payments fail until they reconnect.
+ * Returns true (linked), false (couldn't link) or null (this fnn doesn't report peer pubkeys).
+ */
+async function connectNodes(platform, quiet = false) {
+  const linked = async () => {
+    const { peers } = await rpc(BUYER, "list_peers", []).catch(() => ({ peers: [] }));
+    if (!peers.some((p) => typeof p.pubkey === "string")) return peers.length ? null : false;
+    return peers.some((p) => p.pubkey === platform.info.pubkey);
+  };
+  const before = await linked();
+  if (before !== false) return before;
+  const port = (platform.info.addresses ?? []).map((a) => a.match(/\/tcp\/(\d+)/)?.[1]).find(Boolean) ?? "8228";
+  if (!quiet) console.log("\nThe demo wallet wasn't connected to the platform node (normal after a restart). Reconnecting…");
+  await rpc(BUYER, "connect_peer", [{ address: `/ip4/127.0.0.1/tcp/${port}` }]).catch(() =>
+    rpc(BUYER, "connect_peer", [{ pubkey: platform.info.pubkey }]).catch(() => null),
+  );
+  for (let i = 0; i < 20; i++) {
+    await sleep(500);
+    if ((await linked()) !== false) {
+      if (!quiet) console.log("  Reconnected.");
+      await sleep(1500);
+      return true;
+    }
+  }
+  if (!quiet) console.log("  Couldn't reconnect.");
+  return false;
+}
+
+async function reconnect() {
+  const platform = await node("platform", PLATFORM);
+  await node("buyer", BUYER);
+  const linked = await connectNodes(platform);
+  console.log(linked === false ? "Not connected. Check both nodes: sudo systemctl status fiber-platform fiber-buyer" : "The demo wallet and the platform node are connected.");
+  if (linked === false) process.exit(1);
+}
+
 const [cmd, arg] = process.argv.slice(2);
-const run = { status, "open-channel": () => openChannel(arg ?? "1000"), "test-hold": testHold, rebalance: () => rebalance(arg), "wallet-invoice": () => walletInvoice(arg) }[cmd];
+const run = { status, "open-channel": () => openChannel(arg ?? "1000"), "test-hold": testHold, rebalance: () => rebalance(arg), "wallet-invoice": () => walletInvoice(arg), reconnect }[cmd];
 if (!run) {
-  console.log("Usage: node deploy/fiber.mjs status | open-channel [CKB] | test-hold | rebalance [CKB] | wallet-invoice [CKB]");
+  console.log("Usage: node deploy/fiber.mjs status | open-channel [CKB] | test-hold | rebalance [CKB] | wallet-invoice [CKB] | reconnect");
   process.exit(1);
 }
 run().catch((e) => {
