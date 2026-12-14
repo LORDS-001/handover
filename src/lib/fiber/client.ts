@@ -7,6 +7,7 @@ import type {
   InvoiceResult,
   NewInvoiceParams,
   NodeInfo,
+  PeerInfo,
   PaymentResult,
   SendPaymentParams,
 } from "./types";
@@ -87,6 +88,15 @@ export class FiberClient {
 
   nodeInfo() {
     return this.call<NodeInfo>("node_info");
+  }
+
+  listPeers() {
+    return this.call<{ peers: PeerInfo[] }>("list_peers", []);
+  }
+
+  /** Connect by multiaddr, or by pubkey (the node looks the address up in its network map). */
+  connectPeer(params: { address?: string; pubkey?: string }) {
+    return this.call<null>("connect_peer", [params]);
   }
 
   listChannels(params: { pubkey?: string; include_closed?: boolean } = {}) {

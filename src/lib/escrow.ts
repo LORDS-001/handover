@@ -44,7 +44,7 @@ export interface DemoWalletStatus {
   /** Spendable in the buyer node's ready channels (shannons). */
   spendable: bigint;
   /** Why it isn't ready. */
-  reason?: "platform_offline" | "wallet_offline" | "no_channel" | "channel_not_ready";
+  reason?: "platform_offline" | "wallet_offline" | "no_channel" | "channel_not_ready" | "not_connected";
 }
 
 const channelState = (c: { state: unknown }) =>
@@ -100,6 +100,9 @@ export class FiberEscrow implements Escrow {
   }
 
   async payFromDemoWallet(invoiceAddress: string) {
+    // After either node restarts, its channels still read "ready" but nothing can travel until they reconnect.
+    const platform = await this.seller.nodeInfo().catch(() => null);
+    if (platform) await this.ensureConnected(platform.pubkey, platform.addresses);
     const res = await this.buyer.sendPayment({ invoice: invoiceAddress, timeout: toHex(60) });
     return { status: res.status, error: res.failed_error ?? undefined };
   }
@@ -123,10 +126,52 @@ export class FiberEscrow implements Escrow {
     return { status: res.status, error: res.failed_error ?? undefined };
   }
 
+  /**
+   * The demo wallet and the platform node run side by side; when either restarts (a server
+   * update reruns the setup script), the link between them drops and isn't restored on its own.
+   * Reconnect if needed. Returns false only when we know they're apart and couldn't rejoin.
+   */
+  /** How long to wait for a reconnect, and for channels to settle after it. Tests shorten these. */
+  reconnectTiming = { waitMs: 8000, pollMs: 500, settleMs: 1500 };
+
+  async ensureConnected(platformKey: string, platformAddresses: string[] = []): Promise<boolean> {
+    const { waitMs, pollMs, settleMs } = this.reconnectTiming;
+    const linked = async (): Promise<boolean | null> => {
+      try {
+        const { peers } = await this.buyer.listPeers();
+        if (peers.length === 0) return false; // connected to nobody, so not to the platform node either
+        if (!peers.some((p) => typeof p.pubkey === "string")) return null; // this fnn doesn't say; don't block payments
+        return peers.some((p) => p.pubkey === platformKey);
+      } catch {
+        return null;
+      }
+    };
+    const now = await linked();
+    if (now !== false) return true;
+
+    // Same machine: dial the platform node's P2P port on the host its RPC uses.
+    const port = platformAddresses.map((a) => a.match(/\/tcp\/(\d+)/)?.[1]).find(Boolean) ?? "8228";
+    const host = new URL(this.config.FIBER_SELLER_RPC_URL).hostname;
+    const address = `/${/^\d+(\.\d+){3}$/.test(host) ? "ip4" : "dns4"}/${host}/tcp/${port}`;
+    console.warn(`[fiber] demo wallet isn't connected to the platform node; reconnecting via ${address}`);
+    await this.buyer.connectPeer({ address }).catch(() => this.buyer.connectPeer({ pubkey: platformKey }).catch(() => null));
+    for (let waited = 0; waited < waitMs; waited += pollMs) {
+      await new Promise((r) => setTimeout(r, pollMs));
+      if ((await linked()) !== false) {
+        await new Promise((r) => setTimeout(r, settleMs)); // let the channels re-establish
+        return true;
+      }
+    }
+    return false;
+  }
+
   async demoWallet(): Promise<DemoWalletStatus> {
     let platformKey: string;
+    let platformAddresses: string[] = [];
     try {
-      platformKey = (await this.seller.nodeInfo()).pubkey;
+      const info = await this.seller.nodeInfo();
+      platformKey = info.pubkey;
+      platformAddresses = info.addresses ?? [];
     } catch {
       return { ready: false, spendable: BigInt(0), reason: "platform_offline" };
     }
@@ -139,6 +184,9 @@ export class FiberEscrow implements Escrow {
     const ready = channels.filter((c) => channelState(c) === "ChannelReady" && c.enabled !== false);
     if (ready.length === 0) {
       return { ready: false, spendable: BigInt(0), reason: channels.length ? "channel_not_ready" : "no_channel" };
+    }
+    if (!(await this.ensureConnected(platformKey, platformAddresses))) {
+      return { ready: false, spendable: BigInt(0), reason: "not_connected" };
     }
     return { ready: true, spendable: ready.reduce((sum, c) => sum + BigInt(c.local_balance), BigInt(0)) };
   }
