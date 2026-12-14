@@ -1,5 +1,6 @@
 import { CheckCircle2, Lock, Package, RotateCcw, Search, ShieldCheck, ShoppingBag } from "lucide-react";
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Amount } from "@/components/ui/amount";
 import { Button } from "@/components/ui/button";
@@ -16,8 +17,12 @@ const SWATCHES = [
   "secondary", "success", "success-soft", "danger", "danger-soft", "warning", "warning-soft", "ink", "tooltip",
 ];
 
-/** Living reference for design.md: flip the theme toggle to check every component in both themes. */
+/**
+ * Living reference for design.md: flip the theme toggle to check every component in both themes.
+ * Development only; production builds serve a 404 here.
+ */
 export default function DesignPage() {
+  if (process.env.NODE_ENV === "production") notFound();
   return (
     <main className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8 sm:px-8">
       <header className="flex flex-wrap items-center justify-between gap-4">
