@@ -5,6 +5,7 @@ import type { AuthError, AuthErrorCode } from "@/lib/auth";
 import { OrderError, type OrderErrorCode } from "@/lib/orders/service";
 import type { DB } from "@/lib/db";
 import type { ListingError, ListingErrorCode } from "@/lib/listings";
+import type { PayoutError, PayoutErrorCode } from "@/lib/payouts";
 import { buyerView } from "@/lib/orders/buyer-view";
 import { orderById } from "./queries";
 
@@ -52,6 +53,7 @@ export function handler<A extends unknown[]>(fn: (req: Request, ...rest: A) => P
         return Response.json({ error: { code: error.code, message: error.message, field: error.field } }, { status: LISTING_STATUS[error.code] ?? 400 });
       }
       if (isNamed<Error>(error, "UploadError")) return fail(422, "invalid_photo", error.message);
+      if (isNamed<PayoutError>(error, "PayoutError")) return fail(PAYOUT_STATUS[error.code] ?? 400, error.code, error.message);
       if (error instanceof z.ZodError) return fail(400, "invalid_request", error.issues[0]?.message ?? "Invalid request");
       if (error instanceof Error && (error.name === "FiberRpcError" || error.name === "AbortError")) {
         console.error("[api] payment network error", error);
@@ -71,6 +73,16 @@ const AUTH_STATUS: Record<AuthErrorCode, number> = {
   slug_taken: 409,
   has_shop: 409,
   invalid_shop: 400,
+};
+
+const PAYOUT_STATUS: Record<PayoutErrorCode, number> = {
+  unavailable: 409,
+  invalid_request: 400,
+  wrong_network: 400,
+  no_amount: 400,
+  too_much: 422,
+  duplicate: 409,
+  failed: 502,
 };
 
 const LISTING_STATUS: Record<ListingErrorCode, number> = {

@@ -237,6 +237,9 @@ export function BuyerOrder({
               expiresAt: order.expiresAt ?? (order.lockedAt ?? order.createdAt) + HOLD_MS,
               paymentHash: order.paymentHash,
             }}
+            onRelease={async (code) => {
+              setOrder((await api<{ order: BuyerOrderData }>(`/api/orders/${order.id}/release`, { code })).order);
+            }}
           />
         </Shell>
       );
@@ -268,8 +271,8 @@ export function BuyerOrder({
           }
         >
           <p>
-            You showed your code and <span className="num font-medium text-text">{formatNaira(order.amountNaira)}</span> was
-            released to {s.name}
+            {order.closedBy === "buyer" ? "You confirmed you received it, and " : "You showed your code and "}
+            <span className="num font-medium text-text">{formatNaira(order.amountNaira)}</span> was released to {s.name}
             {order.completedAt ? <> on {formatDateTime(order.completedAt)}</> : null}.
           </p>
           {order.lockedAt && order.completedAt && (
@@ -295,8 +298,8 @@ export function BuyerOrder({
           }
         >
           <p>
-            The handover didn&apos;t happen in time, so <span className="num font-medium text-text">{formatNaira(order.amountNaira)}</span>{" "}
-            went back to your wallet{order.closedAt ? <> on {formatDateTime(order.closedAt)}</> : null}. {s.name} never received it.
+            {order.closedBy === "seller" ? `${s.name} couldn’t complete this order and refunded it, so ` : "The handover didn’t happen in time, so "}
+            <span className="num font-medium text-text">{formatNaira(order.amountNaira)}</span> went back to your wallet{order.closedAt ? <> on {formatDateTime(order.closedAt)}</> : null}. {s.name} never received it.
           </p>
         </Outcome>
       );

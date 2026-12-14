@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CountdownRing } from "@/components/buyer/countdown";
 import { PageHeader } from "@/components/dashboard/page-header";
+import { RefundOrder } from "@/components/dashboard/refund-order";
 import { Card, CardHeader } from "@/components/ui/cards";
 import { SourceChip, StatusChip } from "@/components/ui/chips";
 import { CopyButton } from "@/components/ui/copy-button";
@@ -38,18 +39,30 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
     steps.push({
       label: "Released to you",
       at: order.completedAt,
-      detail: order.lockedAt && order.completedAt ? `Handover ${formatSpan(order.completedAt - order.lockedAt)} after payment.` : undefined,
+      detail: [
+        order.closedBy === "buyer" ? "The buyer confirmed delivery." : order.closedBy === "seller" ? "You scanned the buyer’s code." : null,
+        order.lockedAt && order.completedAt ? `Handover ${formatSpan(order.completedAt - order.lockedAt)} after payment.` : null,
+      ]
+        .filter(Boolean)
+        .join(" ") || undefined,
       tone: "done",
     });
   } else if (order.state === "expired_refunded") {
-    steps.push({ label: "Refunded to the buyer", at: order.closedAt, detail: "The hold ended before the handover.", tone: "done" });
+    steps.push({
+      label: "Refunded to the buyer",
+      at: order.closedAt,
+      detail: order.closedBy === "seller" ? "You refunded the order." : "The hold ended before the handover.",
+      tone: "done",
+    });
   } else if (order.state === "cancelled") {
     steps.push({ label: "Cancelled", at: order.closedAt, detail: "No money was locked.", tone: "done" });
   } else {
     steps.push({
       label: "Handover",
       at: null,
-      detail: order.expiresAt ? `Scan the buyer's code before ${formatDateTime(order.expiresAt)}.` : "Waiting for payment.",
+      detail: order.expiresAt
+        ? `Scan the buyer's code, or let them confirm a rider delivery, before ${formatDateTime(order.expiresAt)}.`
+        : "Waiting for payment.",
       tone: "pending",
     });
   }
@@ -135,7 +148,8 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
             <Card className="flex flex-col items-center gap-4 text-center">
               <CountdownRing start={order.lockedAt!} end={order.expiresAt!} label="to hand over" size={156} />
               <p className="text-small text-text-2">
-                Meet the buyer, let them check the item, then scan their code. If the time runs out, the buyer gets their money back.
+                Meet the buyer, let them check the item, then scan their code. Sending it by rider? The buyer releases the money when it
+                arrives. If the time runs out, the buyer gets their money back.
               </p>
               <Link
                 href={`/dashboard/scan?order=${order.id}`}
@@ -144,6 +158,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                 <ScanLine size={18} aria-hidden />
                 Scan buyer&apos;s code
               </Link>
+              <RefundOrder orderId={order.id} amount={formatNaira(order.amountNaira)} />
             </Card>
           ) : null}
 

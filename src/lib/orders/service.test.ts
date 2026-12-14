@@ -133,6 +133,33 @@ describe("happy path", () => {
   });
 });
 
+describe("delivery: the buyer releases", () => {
+  it("releases with the buyer's own code and records who did it", async () => {
+    seed();
+    const { order, preimage } = await lockedOrder();
+    const done = await svc.complete({ orderId: order.id, code: preimageToCode(preimage) });
+    expect(done.state).toBe("completed");
+    expect(done.closed_by).toBe("buyer");
+    expect(escrow.invoices.get(order.payment_hash!)).toBe("Paid");
+  });
+
+  it("needs the right code, with the same attempt limit", async () => {
+    seed();
+    const { order, preimage } = await lockedOrder();
+    for (let i = 0; i < 3; i++) {
+      await expect(svc.complete({ orderId: order.id, code: generatePreimage() })).rejects.toMatchObject({ code: "wrong_code" });
+    }
+    await expect(svc.complete({ orderId: order.id, code: preimage })).rejects.toMatchObject({ code: "too_many_attempts" });
+    expect(svc.get(order.id).state).toBe("locked");
+  });
+
+  it("marks a seller scan as the seller's", async () => {
+    seed();
+    const { order, preimage } = await lockedOrder();
+    expect((await svc.complete({ orderId: order.id, sellerId: "SL-1", code: preimage })).closed_by).toBe("seller");
+  });
+});
+
 describe("refund path", () => {
   it("cancels the held payment after the hold window and restores stock", async () => {
     seed();
@@ -140,8 +167,37 @@ describe("refund path", () => {
     clock += 12 * 3_600_000;
     const refunded = await svc.reconcile(order.id);
     expect(refunded.state).toBe("expired_refunded");
+    expect(refunded.closed_by).toBe("timeout");
     expect(escrow.invoices.get(order.payment_hash!)).toBe("Cancelled");
     expect(stock()).toBe(1);
+  });
+
+  it("lets the seller refund a locked order straight away", async () => {
+    seed();
+    const { order } = await lockedOrder();
+    const refunded = await svc.refund({ orderId: order.id, sellerId: "SL-1" });
+    expect(refunded.state).toBe("expired_refunded");
+    expect(refunded.closed_by).toBe("seller");
+    expect(escrow.invoices.get(order.payment_hash!)).toBe("Cancelled");
+    expect(stock()).toBe(1);
+    expect(svc.events(order.id).at(-1)?.payload_json).toContain("seller_refunded");
+  });
+
+  it("won't let another seller refund, or refund a released order", async () => {
+    seed();
+    const { order, preimage } = await lockedOrder();
+    await expect(svc.refund({ orderId: order.id, sellerId: "SL-2" })).rejects.toMatchObject({ code: "forbidden" });
+    await svc.complete({ orderId: order.id, code: preimage });
+    await expect(svc.refund({ orderId: order.id, sellerId: "SL-1" })).rejects.toMatchObject({ code: "bad_state" });
+    expect(escrow.invoices.get(order.payment_hash!)).toBe("Paid");
+  });
+
+  it("won't refund an order the node already settled, and records the release instead", async () => {
+    seed();
+    const { order } = await lockedOrder();
+    escrow.invoices.set(order.payment_hash!, "Paid"); // settled, but we crashed before recording it
+    await expect(svc.refund({ orderId: order.id, sellerId: "SL-1" })).rejects.toMatchObject({ code: "bad_state" });
+    expect(svc.get(order.id).state).toBe("completed");
   });
 
   it("cancels unpaid orders after the payment window", async () => {
@@ -227,5 +283,32 @@ describe("guards", () => {
     seed();
     const order = svc.start({ productId: "PR-1" });
     expect(() => db.prepare("DELETE FROM events WHERE order_id = ?").run(order.id)).toThrow(/append-only/);
+  });
+});
+
+describe("notifications", () => {
+  it("reports each state change once, with who ended the order", async () => {
+    seed();
+    const seen: string[] = [];
+    svc = new OrderService(db, escrow, policy, () => clock, {
+      reconcileSeeded: true,
+      notify: (e) => seen.push(`${e.to}:${e.by ?? "-"}`),
+    });
+    const { order, preimage } = await lockedOrder();
+    await svc.reconcile(order.id); // no change, no notice
+    await svc.complete({ orderId: order.id, code: preimage });
+    expect(seen).toEqual(["locked:-", "completed:buyer"]);
+  });
+
+  it("never lets a failing notifier break the order", async () => {
+    seed();
+    svc = new OrderService(db, escrow, policy, () => clock, {
+      reconcileSeeded: true,
+      notify: () => {
+        throw new Error("smtp down");
+      },
+    });
+    const { order } = await lockedOrder();
+    expect(order.state).toBe("locked");
   });
 });

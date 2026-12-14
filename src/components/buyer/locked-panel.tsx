@@ -1,11 +1,12 @@
 "use client";
 
-import { Download, KeyRound, Lock, ShieldAlert } from "lucide-react";
+import { Download, KeyRound, Lock, PackageCheck, ShieldAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import QRCode from "react-qr-code";
 import { Button } from "@/components/ui/button";
 import { StatusChip } from "@/components/ui/chips";
 import { CopyButton } from "@/components/ui/copy-button";
+import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { downloadText, loadCode, qrPayload, recoveryText, saveCode } from "@/lib/buyer-codes";
@@ -27,8 +28,20 @@ export interface LockedOrder {
  * design.md §7 Buyer: locked state (the hero moment). Countdown ring, white QR
  * tile in both themes, the code in tabular monospace, copy + recovery copy.
  */
-export function LockedPanel({ order, fallbackCode }: { order: LockedOrder; fallbackCode?: `0x${string}` | null }) {
+export function LockedPanel({
+  order,
+  fallbackCode,
+  onRelease,
+}: {
+  order: LockedOrder;
+  fallbackCode?: `0x${string}` | null;
+  /** For deliveries: the buyer releases the money with their own code. Throws a user-facing message on failure. */
+  onRelease?: (code: `0x${string}`) => Promise<void>;
+}) {
   const toast = useToast();
+  const [confirming, setConfirming] = useState(false);
+  const [releasing, setReleasing] = useState(false);
+  const [releaseError, setReleaseError] = useState<string | null>(null);
   const [code, setCode] = useState<`0x${string}` | null>(null);
   const [checked, setChecked] = useState(false);
   const [recoveryInput, setRecoveryInput] = useState("");
@@ -107,6 +120,25 @@ export function LockedPanel({ order, fallbackCode }: { order: LockedOrder; fallb
             <ShieldAlert size={18} className="mt-0.5 shrink-0 text-warning" aria-hidden />
             Show this code only after you have checked the item.
           </p>
+          {onRelease && (
+            <div className="flex w-full max-w-sm flex-col gap-2 border-t border-border pt-5">
+              <p className="text-body font-medium">Sent by rider instead?</p>
+              <p className="text-small text-text-2">
+                When it arrives and you&apos;ve checked it, release the money to {order.sellerName} yourself.
+              </p>
+              <Button
+                variant="secondary"
+                block
+                onClick={() => {
+                  setReleaseError(null);
+                  setConfirming(true);
+                }}
+                icon={<PackageCheck size={18} strokeWidth={1.75} aria-hidden />}
+              >
+                I&apos;ve received it
+              </Button>
+            </div>
+          )}
         </div>
       ) : (
         <div className="flex w-full max-w-sm flex-col gap-3 rounded-card border border-border p-5 text-left">
@@ -133,6 +165,45 @@ export function LockedPanel({ order, fallbackCode }: { order: LockedOrder; fallb
             Restore code
           </Button>
         </div>
+      )}
+
+      {onRelease && code && (
+        <Dialog
+          open={confirming}
+          onClose={() => !releasing && setConfirming(false)}
+          title={`Release ${formatNaira(order.amountNaira)} to ${order.sellerName}?`}
+          description="Only do this if you have the item and you're happy with it. Once released, it can't be undone."
+        >
+          <div className="flex flex-col gap-3">
+            {releaseError && (
+              <p className="text-small text-danger" role="alert">
+                {releaseError}
+              </p>
+            )}
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button variant="secondary" disabled={releasing} onClick={() => setConfirming(false)}>
+                Not yet
+              </Button>
+              <Button
+                loading={releasing}
+                onClick={async () => {
+                  setReleasing(true);
+                  setReleaseError(null);
+                  try {
+                    await onRelease(code);
+                    setConfirming(false);
+                  } catch (e) {
+                    setReleaseError(e instanceof Error ? e.message : "Something went wrong. Try again.");
+                  } finally {
+                    setReleasing(false);
+                  }
+                }}
+              >
+                Yes, release it
+              </Button>
+            </div>
+          </div>
+        </Dialog>
       )}
     </div>
   );

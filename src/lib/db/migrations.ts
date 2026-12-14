@@ -157,4 +157,23 @@ export const migrations: string[] = [
   );
   CREATE INDEX uploads_seller ON uploads(seller_id, created_at);
   `,
+  /* 7: who ended an order (buyer confirmed delivery, seller scanned or refunded, or the hold ran out),
+        and real seller cash-outs over Fiber. amount_rusd is base units of the payment asset. */ `
+  ALTER TABLE orders ADD COLUMN closed_by TEXT
+    CHECK (closed_by IS NULL OR closed_by IN ('seller', 'buyer', 'timeout'));
+
+  CREATE TABLE payouts (
+    id           TEXT PRIMARY KEY,
+    seller_id    TEXT NOT NULL REFERENCES sellers(id),
+    amount_rusd  TEXT NOT NULL,
+    payment_hash TEXT NOT NULL,
+    invoice      TEXT NOT NULL,
+    status       TEXT NOT NULL CHECK (status IN ('pending', 'sent', 'failed')),
+    error        TEXT,
+    created_at   INTEGER NOT NULL,
+    updated_at   INTEGER NOT NULL
+  );
+  CREATE INDEX payouts_seller ON payouts(seller_id, created_at DESC);
+  CREATE UNIQUE INDEX payouts_live_hash ON payouts(payment_hash) WHERE status != 'failed';
+  `,
 ];
