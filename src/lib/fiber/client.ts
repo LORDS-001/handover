@@ -1,5 +1,6 @@
 import type {
   Channel,
+  CkbInvoice,
   GetInvoiceResult,
   Hash256,
   Hex,
@@ -97,6 +98,11 @@ export class FiberClient {
       throw new Error("Set payment_hash or payment_preimage, not both");
     }
     return this.call<InvoiceResult>("new_invoice", [params]);
+  }
+
+  /** Decodes an invoice string (amount, currency, payment hash) without paying it. */
+  parseInvoice(invoice: string) {
+    return this.call<{ invoice: CkbInvoice }>("parse_invoice", [{ invoice }]);
   }
 
   getInvoice(paymentHash: Hash256) {

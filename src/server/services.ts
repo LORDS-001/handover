@@ -3,12 +3,15 @@ import { connection } from "next/server";
 import { getConfig } from "@/lib/config";
 import { getDb } from "@/lib/db";
 import type { Escrow } from "@/lib/escrow";
+import { PLATFORM_FEE_RATE } from "@/lib/catalog";
 import { ListingService } from "@/lib/listings";
+import { createOrderNotifier } from "@/lib/orders/notify";
 import { OrderService } from "@/lib/orders/service";
+import { PayoutService } from "@/lib/payouts";
 import { UploadStore } from "@/lib/uploads";
 import { createEscrow } from "@/lib/payments";
 
-type Services = { orders: OrderService; escrow: Escrow };
+type Services = { orders: OrderService; escrow: Escrow; payouts: PayoutService };
 const globalForServices = globalThis as unknown as { __handoverServices?: Services };
 
 /** Order service and payment rail, created once per process. No request-time guard: callers add their own. */
@@ -19,8 +22,10 @@ export function coreServices(): Services {
     const escrow = createEscrow(config, db);
     globalForServices.__handoverServices = {
       escrow,
+      payouts: new PayoutService(db, escrow, { currency: config.FIBER_CURRENCY, feeBps: Math.round(PLATFORM_FEE_RATE * 10_000) }),
       orders: new OrderService(db, escrow, config, Date.now, {
         reconcileSeeded: config.ESCROW_MODE === "simulated",
+        notify: createOrderNotifier(config, db),
       }),
     };
   }

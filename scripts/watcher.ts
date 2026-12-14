@@ -7,9 +7,12 @@
  */
 import { getConfig } from "../src/lib/config";
 import { openDatabase } from "../src/lib/db";
+import { createOrderNotifier } from "../src/lib/orders/notify";
 import { OrderService } from "../src/lib/orders/service";
 import { startWatcher } from "../src/lib/orders/watcher";
 import { createEscrow } from "../src/lib/payments";
+import { PayoutService } from "../src/lib/payouts";
+import { PLATFORM_FEE_RATE } from "../src/lib/catalog";
 
 const INTERVAL_MS = Number(process.env.WATCHER_INTERVAL_MS ?? 3000);
 
@@ -17,9 +20,17 @@ const config = getConfig();
 const db = openDatabase(config.DATABASE_PATH);
 const orders = new OrderService(db, createEscrow({ ...config, FIBER_LOG_CALLS: "0" }, db), config, Date.now, {
   reconcileSeeded: config.ESCROW_MODE === "simulated",
+  notify: createOrderNotifier(config, db),
 });
 
 console.log(`Watching orders every ${INTERVAL_MS}ms (${config.ESCROW_MODE} payments)`);
-const stop = startWatcher(orders, INTERVAL_MS, (line) => console.log(`${new Date().toISOString()} ${line}`));
+const escrow = createEscrow({ ...config, FIBER_LOG_CALLS: "0" }, db);
+const payouts = new PayoutService(db, escrow, { currency: config.FIBER_CURRENCY, feeBps: Math.round(PLATFORM_FEE_RATE * 10_000) });
+const stop = startWatcher(
+  orders,
+  INTERVAL_MS,
+  (line) => console.log(`${new Date().toISOString()} ${line}`),
+  () => payouts.reconcile(),
+);
 process.on("SIGINT", stop);
 process.on("SIGTERM", stop);

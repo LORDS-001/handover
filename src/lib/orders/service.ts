@@ -4,7 +4,7 @@ import type { Escrow } from "../escrow";
 import type { Hash256 } from "../fiber/types";
 import { newOrderId } from "../ids";
 import { isHash256, parseCode, paymentHashFor } from "../secret";
-import { canTransition, releasesStock, type OrderState } from "./state";
+import { canTransition, releasesStock, type ClosedBy, type OrderState } from "./state";
 
 export const ORDER_SOURCES = ["whatsapp", "instagram", "x", "direct"] as const;
 export type OrderSource = (typeof ORDER_SOURCES)[number];
@@ -27,7 +27,11 @@ export interface OrderRow {
   locked_at: number | null;
   completed_at: number | null;
   closed_at: number | null;
+  closed_by: ClosedBy | null;
 }
+
+/** Sent after an order changes state, for emails. Must not throw or block. */
+export type OrderNotifier = (event: { orderId: string; to: OrderState; by: ClosedBy | null }) => void;
 
 export type OrderErrorCode =
   | "not_found"
@@ -61,7 +65,7 @@ export class OrderService {
     private readonly policy: Policy,
     private readonly now: () => number = Date.now,
     /** Seeded demo orders never touched a real node; leave them out of reconciliation unless payments are simulated. */
-    private readonly options: { reconcileSeeded: boolean } = { reconcileSeeded: true },
+    private readonly options: { reconcileSeeded: boolean; notify?: OrderNotifier } = { reconcileSeeded: true },
   ) {}
 
   get(id: string): OrderRow {
@@ -90,7 +94,7 @@ export class OrderService {
     if (!canTransition(order.state, to)) {
       throw new OrderError("bad_state", `Can't move an order from ${order.state} to ${to}`);
     }
-    return this.db.transaction(() => {
+    const changed = this.db.transaction(() => {
       const sets = ["state = @to", ...Object.keys(fields).map((k) => `${k} = @${k}`)];
       const restock = releasesStock(to) && order.stock_reserved === 1;
       if (restock) sets.push("stock_reserved = 0");
@@ -104,6 +108,14 @@ export class OrderService {
       this.log(order.id, to, { from: order.state, ...payload });
       return true;
     })();
+    if (changed && this.options.notify) {
+      try {
+        this.options.notify({ orderId: order.id, to, by: fields.closed_by ?? null });
+      } catch (error) {
+        console.error(`[orders] notify ${order.id}`, error);
+      }
+    }
+    return changed;
   }
 
   /** Buyer opens checkout (B1: guest, no account). */
@@ -239,15 +251,21 @@ export class OrderService {
     } else if (now >= (order.expires_at ?? Infinity)) {
       // Fail the held TLC back to the buyer before the TLC itself times out.
       await this.escrow.cancel(hash);
-      this.transition(order, "expired_refunded", { closed_at: now }, { reason: "hold_expired" });
+      this.transition(order, "expired_refunded", { closed_at: now, closed_by: "timeout" }, { reason: "hold_expired" });
     }
     return this.get(orderId);
   }
 
-  /** Seller submits the buyer's code at handover (S5, Y3, Y7). */
-  async complete(input: { orderId: string; sellerId: string; code: string }): Promise<OrderRow> {
+  /**
+   * Release the locked payment with the buyer's code (S5, Y3, Y7). Either the seller
+   * scans it at a meetup (pass sellerId), or the buyer submits it themselves after a
+   * delivery (no sellerId). The code is the proof either way: only the buyer's
+   * device has it, and it must hash to the payment hash.
+   */
+  async complete(input: { orderId: string; sellerId?: string; code: string }): Promise<OrderRow> {
     const order = this.get(input.orderId);
-    if (order.seller_id !== input.sellerId) throw new OrderError("forbidden", "Not your order");
+    if (input.sellerId !== undefined && order.seller_id !== input.sellerId) throw new OrderError("forbidden", "Not your order");
+    const by: ClosedBy = input.sellerId === undefined ? "buyer" : "seller";
     if (order.state === "completed") return order;
     if (order.state !== "locked" || !order.payment_hash) {
       throw new OrderError("bad_state", "This order isn't locked");
@@ -268,14 +286,41 @@ export class OrderService {
       throw new OrderError("wrong_code", "That code doesn't match this order");
     }
 
-    this.log(order.id, "code_accepted");
+    this.log(order.id, "code_accepted", { by });
     try {
       await this.escrow.settle(order.payment_hash, preimage as Hash256);
     } catch (error) {
       this.log(order.id, "settle_failed", { error: String(error) });
       throw new OrderError("settling", "Code accepted. Payment is still settling — try again in a moment.");
     }
-    this.transition(order, "completed", { completed_at: this.now() });
+    this.transition(order, "completed", { completed_at: this.now(), closed_by: by });
+    return this.get(order.id);
+  }
+
+  /**
+   * The seller can't fulfil a paid order (sold elsewhere, can't make the meetup) and
+   * sends the money back now instead of making the buyer wait for the hold to end.
+   * Only the seller can do this: a buyer backing out after the seller travelled
+   * would make the lock pointless.
+   */
+  async refund(input: { orderId: string; sellerId: string }): Promise<OrderRow> {
+    const order = this.get(input.orderId);
+    if (order.seller_id !== input.sellerId) throw new OrderError("forbidden", "Not your order");
+    if (order.state === "expired_refunded") return order;
+    if (order.state !== "locked" || !order.payment_hash) throw new OrderError("bad_state", "Only locked orders can be refunded");
+
+    const status = await this.escrow.status(order.payment_hash);
+    if (status === "Paid") {
+      await this.reconcile(order.id);
+      throw new OrderError("bad_state", "This order was already released");
+    }
+    if (status !== "Cancelled") await this.escrow.cancel(order.payment_hash);
+    if (!this.transition(order, "expired_refunded", { closed_at: this.now(), closed_by: "seller" }, { reason: "seller_refunded" })) {
+      // The watcher saw the cancelled invoice first and recorded the refund itself.
+      const latest = this.get(order.id);
+      if (latest.state !== "expired_refunded") throw new OrderError("bad_state", "Order changed while refunding");
+      return latest;
+    }
     return this.get(order.id);
   }
 
