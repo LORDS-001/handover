@@ -18,7 +18,7 @@ export function HonestyTabs({
       "Locking, releasing and refunding",
       simulated
         ? `Built on Fiber hold invoices. This server is in preview mode, so payments are simulated with the same rules; the testnet nodes plug in without code changes.`
-        : `Fiber hold invoices on testnet, paid in ${asset}: locked at checkout, released by the buyer's code, returned when the hold ends.`,
+        : `Fiber hold invoices on testnet, paid in ${asset}: locked at checkout, released by the buyer's code (scanned at a meetup, or confirmed by the buyer after a delivery), returned by the seller or when the hold ends.`,
     ],
     [
       "The buyer's code",
@@ -40,11 +40,15 @@ export function HonestyTabs({
     ],
     [
       "Hosted wallets",
-      "Buyers pay from a wallet the server runs, and sellers' earnings sit in the platform's node after release. Non-custodial wallets are on the roadmap.",
+      simulated
+        ? "Buyers pay from a wallet the server runs, and sellers' earnings sit in the platform's node after release. Non-custodial wallets are on the roadmap."
+        : "Buyers pay from a wallet the server runs unless they bring their own Fiber wallet. Sellers' earnings sit in the platform's node until they cash out to their own Fiber wallet.",
     ],
     [
       "Naira prices",
-      `A fixed demo rate converts naira to ${asset}. It isn't a market price, and cashing out to naira is a preview.`,
+      simulated
+        ? `A fixed demo rate converts naira to ${asset}. It isn't a market price, and cashing out to naira is a preview.`
+        : `A fixed demo rate converts naira to ${asset}. It isn't a market price. Sellers cash out in ${asset}; cashing out to a bank isn't built.`,
     ],
     [
       "Not in this version",

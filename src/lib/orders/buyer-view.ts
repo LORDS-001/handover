@@ -1,4 +1,4 @@
-import type { OrderState } from "./state";
+import type { ClosedBy, OrderState } from "./state";
 
 /** The order as its buyer sees it: no contact details, no internal ids. Shared by the API and the order page. */
 export interface BuyerOrderView {
@@ -12,6 +12,7 @@ export interface BuyerOrderView {
   expiresAt: number | null;
   completedAt: number | null;
   closedAt: number | null;
+  closedBy: ClosedBy | null;
   paymentHash: string | null;
   /** Only while waiting for payment: the hold invoice, for buyers paying from their own Fiber wallet. */
   invoiceAddress: string | null;
@@ -31,6 +32,7 @@ export function buyerView(order: BuyerOrderView & { seller: { name: string; slug
     expiresAt: order.expiresAt,
     completedAt: order.completedAt,
     closedAt: order.closedAt,
+    closedBy: order.closedBy,
     paymentHash: order.paymentHash,
     invoiceAddress: order.state === "awaiting_payment" ? order.invoiceAddress : null,
     product: order.product,

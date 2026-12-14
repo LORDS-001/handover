@@ -272,7 +272,7 @@ export function CheckoutFlow({
           <Input
             label="Phone or email (optional)"
             placeholder="So the seller can reach you"
-            hint="Shared with the seller to arrange the handover. You can also just message them."
+            hint="Shared with the seller to arrange the handover. Leave an email to get updates on your order."
             value={contact}
             onChange={(e) => setContact(e.target.value)}
             autoComplete="email"
@@ -401,7 +401,13 @@ export function CheckoutFlow({
 
       {step === "locked" && order && (
         <section className="rounded-window bg-surface p-6 shadow-1 sm:p-8 dark:border dark:border-border">
-          <LockedPanel order={order} />
+          <LockedPanel
+            order={order}
+            onRelease={async (code) => {
+              await api(`/api/orders/${order.id}/release`, { code });
+              router.push(`/o/${order.id}`);
+            }}
+          />
           <div className="mt-6 flex flex-col gap-2 border-t border-border pt-5 text-left text-small text-text-2">
             <p className="flex items-center gap-2 font-medium text-text">
               <Check size={16} className="text-success" aria-hidden />

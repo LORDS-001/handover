@@ -5,6 +5,7 @@
 //   node deploy/fiber.mjs open-channel 1000 buyer node opens a channel to the platform node (amount in CKB)
 //   node deploy/fiber.mjs test-hold          real hold-invoice check: lock+release, then lock+refund
 //   node deploy/fiber.mjs rebalance [CKB]    send money back from the platform side so the demo wallet can keep paying
+//   node deploy/fiber.mjs wallet-invoice 5   a payment request from the demo-wallet node, to test seller cash-out
 //
 // Reads FIBER_SELLER_RPC_URL / FIBER_BUYER_RPC_URL (defaults 127.0.0.1:8227 / :8237) and CKB_RPC_URL.
 import { createHash, randomBytes } from "node:crypto";
@@ -218,10 +219,36 @@ async function testHold() {
   process.exit(ok ? 0 : 1);
 }
 
+/**
+ * Seller cash-out needs a payment request from a Fiber wallet the platform node can reach.
+ * The demo-wallet node is one (they share a channel), so it can stand in for a seller's
+ * wallet: paste this into Dashboard → Wallet → Cash out. The CKB lands back in the demo wallet.
+ */
+async function walletInvoice(amountCkb) {
+  await node("buyer", BUYER);
+  const amount = BigInt(Math.round(Number(amountCkb ?? "5") * 100)) * (SHANNONS / 100n);
+  if (amount <= 0n) {
+    console.error("Give an amount in CKB, e.g. node deploy/fiber.mjs wallet-invoice 5");
+    process.exit(1);
+  }
+  const { invoice_address } = await rpc(BUYER, "new_invoice", [
+    {
+      amount: hex(amount),
+      currency: "Fibt",
+      description: "Handover seller cash-out test",
+      payment_preimage: `0x${randomBytes(32).toString("hex")}`,
+      hash_algorithm: "sha256",
+      expiry: hex(3600),
+    },
+  ]);
+  console.log(`Payment request for ${ckb(amount)} (valid 1 hour). Paste it into Dashboard → Wallet → Cash out:\n`);
+  console.log(invoice_address);
+}
+
 const [cmd, arg] = process.argv.slice(2);
-const run = { status, "open-channel": () => openChannel(arg ?? "1000"), "test-hold": testHold, rebalance: () => rebalance(arg) }[cmd];
+const run = { status, "open-channel": () => openChannel(arg ?? "1000"), "test-hold": testHold, rebalance: () => rebalance(arg), "wallet-invoice": () => walletInvoice(arg) }[cmd];
 if (!run) {
-  console.log("Usage: node deploy/fiber.mjs status | open-channel [CKB] | test-hold | rebalance [CKB]");
+  console.log("Usage: node deploy/fiber.mjs status | open-channel [CKB] | test-hold | rebalance [CKB] | wallet-invoice [CKB]");
   process.exit(1);
 }
 run().catch((e) => {

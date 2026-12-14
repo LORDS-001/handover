@@ -17,12 +17,13 @@ export async function reconcileOpenOrders(orders: OrderService, log: (line: stri
   }
 }
 
-/** Runs once immediately (to catch up after a restart, PRD §16), then on an interval. */
-export function startWatcher(orders: OrderService, intervalMs: number, log: (line: string) => void) {
+/** Runs once immediately (to catch up after a restart, PRD §16), then on an interval. `also` runs each round too (seller payouts in flight). */
+export function startWatcher(orders: OrderService, intervalMs: number, log: (line: string) => void, also?: () => Promise<void>) {
   let stopped = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const loop = async () => {
     await reconcileOpenOrders(orders, log);
+    if (also) await also().catch((error) => log(`extra check failed ${String(error)}`));
     if (!stopped) timer = setTimeout(loop, intervalMs);
   };
   void loop();

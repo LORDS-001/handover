@@ -1,11 +1,12 @@
 import { ArrowDown, ArrowRight, ArrowUpRight } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { Logo } from "@/components/brand/logo";
 import { FlowTabs } from "@/components/landing/flow-tabs";
 import { HeroStage } from "@/components/landing/hero-stage";
 import { HonestyTabs } from "@/components/landing/honesty-tabs";
 import { LandingNav } from "@/components/landing/landing-nav";
+import { LiveStats } from "@/components/landing/live-stats";
 import { PersonaSwitch } from "@/components/landing/persona-switch";
 import { cn } from "@/lib/cn";
 import { getConfig } from "@/lib/config";
@@ -413,6 +414,9 @@ export default function Landing() {
               </li>
             ))}
           </ol>
+          <Suspense fallback={null}>
+            <LiveStats />
+          </Suspense>
         </div>
       </section>
 

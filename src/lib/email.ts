@@ -40,3 +40,32 @@ export async function sendSignInEmail(config: Config, to: string, link: string) 
   </table></body></html>`;
   await transporter(config).sendMail({ from, to, subject: "Your Handover sign-in link", text, html });
 }
+
+/** Escapes text from users (item titles, shop names) before it goes into an HTML email. */
+export function escapeHtml(value: string) {
+  return value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[c]!);
+}
+
+/**
+ * A short update email in the same style as the sign-in email: a title, a few
+ * plain lines, one button. lines are plain text; they are escaped here.
+ */
+export async function sendUpdateEmail(
+  config: Config,
+  message: { to: string; subject: string; title: string; lines: string[]; button: { label: string; url: string } },
+) {
+  const from = config.EMAIL_FROM ?? `Handover <${config.SMTP_USER}>`;
+  const text = [...message.lines, "", `${message.button.label}: ${message.button.url}`].join("\n\n");
+  const paragraphs = message.lines
+    .map((l) => `<p style="margin:0 0 12px;font-size:15px;line-height:22px;color:#575e6b">${escapeHtml(l)}</p>`)
+    .join("");
+  const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#f3f4f7;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#0e1220">
+  <table role="presentation" width="100%" style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:16px;padding:32px">
+    <tr><td>
+      <p style="margin:0 0 12px;font-size:20px;font-weight:700">${escapeHtml(message.title)}</p>
+      ${paragraphs}
+      <a href="${escapeHtml(message.button.url)}" style="display:inline-block;margin-top:12px;background:#3CC68A;color:#04130B;text-decoration:none;font-weight:600;font-size:15px;padding:12px 20px;border-radius:12px">${escapeHtml(message.button.label)}</a>
+    </td></tr>
+  </table></body></html>`;
+  await transporter(config).sendMail({ from, to: message.to, subject: message.subject, text, html });
+}

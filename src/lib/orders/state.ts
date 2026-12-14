@@ -23,6 +23,9 @@ export const ORDER_STATES = [
 
 export type OrderState = (typeof ORDER_STATES)[number];
 
+/** Who ended an order: the seller (scanned the code, or refunded), the buyer (confirmed delivery), or the hold ran out. */
+export type ClosedBy = "seller" | "buyer" | "timeout";
+
 const TRANSITIONS: Record<OrderState, readonly OrderState[]> = {
   created: ["awaiting_payment", "cancelled"],
   awaiting_payment: ["locked", "cancelled"],

@@ -1,8 +1,10 @@
 # Handover
 
+[![CI](https://github.com/LORDS-001/handover/actions/workflows/ci.yml/badge.svg)](https://github.com/LORDS-001/handover/actions/workflows/ci.yml)
+
 Buy from social-media sellers without the "send money first and hope" risk.
 
-The buyer pays on Handover. The payment is **locked on Fiber Network** in a hold invoice. The seller gets it only by scanning the buyer's code at the handover. If the handover doesn't happen, the lock expires and the money goes back to the buyer. Nobody, including Handover, can release it without the buyer's code.
+The buyer pays on Handover. The payment is **locked on Fiber Network** in a hold invoice. It is released only with the buyer's code: the seller scans it at a meetup, or, for a rider delivery, the buyer confirms receipt and releases it from their phone. If the handover doesn't happen, the seller refunds it or the lock expires, and the money goes back to the buyer. Nobody, including Handover, can release it without the buyer's code.
 
 Built for the *Show Me the Use Case: Fiber Network Product Hackathon* (CKBoost).
 
@@ -19,15 +21,18 @@ Buyer's phone                    Handover server                   Fiber nodes
                                     invoice status: Received
                                     = money locked, order "locked"
 4. at the meetup the seller scans
-   the buyer's code (R)  ─────────▶ checks sha256(R) == H,
+   the buyer's code (R), or after a
+   rider delivery the buyer taps
+   "I've received it" (sends R)  ──▶ checks sha256(R) == H,
                                     settle_invoice(H, R)  ─────────▶ released to the seller
    — or —
-   nobody scans before the hold ends:
-                                    watcher: cancel_invoice(H) ────▶ held payment fails back
+   the seller taps "Refund now", or
+   nobody releases before the hold ends:
+                                    cancel_invoice(H) ─────────────▶ held payment fails back
                                                                      to the buyer (refund)
 ```
 
-The server never sees R until the seller scans it. It can't take the money early, and a seller can't get paid without meeting the buyer.
+The server never sees R until it's used to release the payment. It can't take the money early, and a seller can't get paid unless the buyer hands over their code, in person or by confirming delivery.
 
 The code is `src/lib/orders/service.ts` (the state machine), `src/lib/escrow.ts` (Fiber calls), `src/lib/fiber/` (JSON-RPC client) and `src/lib/orders/watcher.ts` (refunds lapsed holds).
 
@@ -38,7 +43,8 @@ The code is `src/lib/orders/service.ts` (the state machine), `src/lib/escrow.ts`
 | Hold-invoice lock, release with the buyer's code, refund on expiry | **Real** with `ESCROW_MODE=fiber` (Fiber testnet, paid in CKB). `ESCROW_MODE=simulated` runs the same state machine against an in-database stand-in, and the UI then marks payments "Preview". |
 | Buyer wallet | **Hosted demo wallet** by default: buyers pay from a Fiber node run by the server ("Pay from the demo wallet"). Buyers who run their own Fiber node can instead open **"Pay from your own Fiber wallet"** at checkout or on the order page, and scan or copy the hold invoice. The order locks the same way. This only works if their node has a payment route to the platform node, which needs the platform node to have a channel with a public testnet node. So far it has been tested only against a stand-in Fiber node, not on testnet. |
 | Naira prices | **Fixed demo rate** (`NAIRA_PER_RUSD`, naira per CKB). Not a market price. |
-| Seller cash-out | **Preview.** Earnings show in the wallet, but withdrawing isn't built. |
+| Seller cash-out | **Real** with `ESCROW_MODE=fiber`: the seller pastes a payment request (invoice) from their own Fiber wallet, and the platform node pays it from their released balance. It needs a payment route from the platform node to the seller's wallet; tested on the server with the demo-wallet node standing in for a seller's wallet (`fiber.mjs wallet-invoice`). Cashing out to a bank in naira is a **Preview** (simulated mode only). |
+| Order emails | Real. The seller is emailed when money locks, is released and is refunded. The buyer is too, if they left an email at checkout. |
 | Following shops | Stored in the buyer's browser (buyers don't have accounts). |
 | Sign-in, shops, products, photos, orders, link previews | Real. |
 
@@ -52,9 +58,13 @@ Payments run in **CKB**. RUSD is supported in code (`NEXT_PUBLIC_PAYMENT_ASSET=R
   - Products with up to 4 photos.
   - An orders dashboard.
   - A scanner (camera QR or typed code).
+  - "Refund now" for a paid order they can't fulfil.
+  - Cash-out to their own Fiber wallet.
+  - Emails when an order locks, is released or is refunded.
   - A track record (completed orders, repeat buyers).
   - Share links with `?ref=` source tracking.
-- **Buyers:** product and shop pages, protected checkout (from the demo wallet, or by scanning the hold invoice with their own Fiber wallet), and an order page with the handover code and QR. There is a recovery copy of the code, and they get a refund if the seller never shows.
+- **Buyers:** product and shop pages, protected checkout (from the demo wallet, or by scanning the hold invoice with their own Fiber wallet), and an order page with the handover code and QR. For rider deliveries, "I've received it" releases the money from the buyer's own phone. There is a recovery copy of the code, and they get a refund if the seller never shows.
+- **Landing page:** live counts of payments locked, released and refunded on this server (real orders only).
 - **Link previews:** product and shop links show a card with photo, price and track record in WhatsApp, Instagram and X.
 - **Safety details:**
   - Sign-in tokens and sessions are stored only as SHA-256 hashes.
@@ -126,6 +136,7 @@ The script is safe to rerun. It keeps keys, settings and data. **Back up** `/var
 - `node deploy/fiber.mjs status` ends with **"Ready to take payments: YES / NO / NOT YET / LOW"** and, if it isn't yes, the next command to run.
 - `https://<your-site>/api/health` shows the same from the outside. You get the payment mode, whether the hosted wallet can pay, and its balance. Checkout uses it to show the wallet's real balance.
 - **Completed orders drain the demo wallet.** Each sale moves CKB from the buyer side of the channel to the platform side. When `status` says LOW, run `node deploy/fiber.mjs rebalance` to send half of it back (or `rebalance 300` for a set amount).
+- **Testing seller cash-out:** `node deploy/fiber.mjs wallet-invoice 5` prints a payment request from the demo-wallet node. Paste it into Dashboard → Wallet → Cash out. The 5 CKB goes back to the demo wallet.
 - **Testers waiting for a refund:** set `ORDER_HOLD_HOURS=1` in `/etc/handover/handover.env` and rerun the script. Unhandled orders then refund after an hour instead of 12. Keep `INVOICE_FINAL_EXPIRY_HOURS` at least 2 hours above it.
 
 The Fiber version defaults to `v0.11.0-rc2`, because v0.10.1 can't cancel an invoice once it has been paid, so held payments couldn't be refunded early. Override it with `FNN_VERSION=`.
@@ -146,6 +157,8 @@ All settings are in `src/lib/config.ts` and documented in `.env.example`. The ma
 | `DATABASE_PATH`, `UPLOADS_DIR` | `./data/...` | Keep both on persistent disk |
 
 ## Stack
+
+CI (`.github/workflows/ci.yml`) runs typecheck, lint, unit tests and a production build on every push and pull request.
 
 Next.js 16 (App Router, Cache Components), React 19, Tailwind 4, SQLite (better-sqlite3), sharp, nodemailer, and Fiber Network Node (`fnn`) over JSON-RPC. No external services are needed beyond SMTP and a CKB testnet RPC.
 

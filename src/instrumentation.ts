@@ -10,5 +10,6 @@ export async function register() {
   const { coreServices } = await import("./server/services");
   const { startWatcher } = await import("./lib/orders/watcher");
   const interval = Number(process.env.WATCHER_INTERVAL_MS ?? 3000);
-  startWatcher(coreServices().orders, interval, (line) => console.log(`[watcher] ${line}`));
+  const { orders, payouts } = coreServices();
+  startWatcher(orders, interval, (line) => console.log(`[watcher] ${line}`), () => payouts.reconcile());
 }
