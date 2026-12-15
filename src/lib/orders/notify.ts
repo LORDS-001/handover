@@ -4,6 +4,7 @@ import { emailConfigured, sendUpdateEmail } from "../email";
 import { formatNaira } from "../money";
 import { RateLimiter } from "../rate-limit";
 import { formatDateTime } from "../time";
+import { REPORT_LABEL, type ReportReason } from "./feedback";
 import type { OrderNotifier } from "./service";
 import type { ClosedBy, OrderState } from "./state";
 
@@ -20,6 +21,8 @@ export interface NoticeOrder {
   testMoney?: boolean;
   /** Where the seller hands the item over, if the listing has one. */
   address?: string | null;
+  /** The buyer's problem report, if they made one. */
+  report?: { reason: ReportReason; note: string | null } | null;
 }
 
 export interface Notice {
@@ -36,14 +39,28 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const BUYER_EMAILS_PER_DAY = 10;
 
 /** The emails for one state change. Plain words, no payment-network terms (design.md). */
-export function orderNotices(order: NoticeOrder, to: OrderState, by: ClosedBy | null, appUrl: string): Notice[] {
+export function orderNotices(order: NoticeOrder, to: OrderState | "reported", by: ClosedBy | null, appUrl: string): Notice[] {
   const amount = formatNaira(order.amountNaira);
   const sellerUrl = `${appUrl}/dashboard/orders/${order.id}`;
   const buyerUrl = `${appUrl}/o/${order.id}`;
   const buyer = order.buyerContact && EMAIL.test(order.buyerContact.trim()) ? order.buyerContact.trim() : null;
   const notices: Notice[] = [];
 
-  if (to === "locked") {
+  if (to === "reported" && order.report) {
+    const contact = order.buyerContact?.trim();
+    notices.push({
+      to: order.sellerEmail,
+      subject: `Problem reported: ${order.item}`,
+      title: `The buyer reported a problem with ${order.item}`,
+      lines: [
+        `What they said: ${REPORT_LABEL[order.report.reason]}.`,
+        ...(order.report.note ? [`Their note: "${order.report.note}"`] : []),
+        `The ${amount} stays locked. Nobody else decides: you get it only when the buyer shows their code or confirms they received it.`,
+        `Talk to the buyer${contact ? ` (${contact})` : ""} and put it right. If you can't, refund them from the order page. Reports that end in a release or your refund don't count against your record.`,
+      ],
+      button: { label: "Open the order", url: sellerUrl },
+    });
+  } else if (to === "locked") {
     const until = order.expiresAt ? formatDateTime(order.expiresAt) : null;
     notices.push({
       to: order.sellerEmail,
@@ -124,12 +141,14 @@ export function createOrderNotifier(config: Config, db: DB, send = sendUpdateEma
   const appUrl = (config.APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
   const limits = new RateLimiter(db);
   return ({ orderId, to, by }) => {
-    if (to !== "locked" && to !== "completed" && to !== "expired_refunded") return;
+    if (to !== "locked" && to !== "completed" && to !== "expired_refunded" && to !== "reported") return;
     const row = db
       .prepare(
         `SELECT o.id, o.amount_naira, o.expires_at, o.buyer_contact, p.title, p.handover_address, s.display_name, s.email,
-                EXISTS (SELECT 1 FROM events e WHERE e.order_id = o.id AND e.type = 'demo_wallet_paid') AS test_money
+                EXISTS (SELECT 1 FROM events e WHERE e.order_id = o.id AND e.type = 'demo_wallet_paid') AS test_money,
+                r.reason AS report_reason, r.note AS report_note
          FROM orders o JOIN products p ON p.id = o.product_id JOIN sellers s ON s.id = o.seller_id
+              LEFT JOIN order_reports r ON r.order_id = o.id
          WHERE o.id = ? AND o.id NOT IN (SELECT order_id FROM events WHERE type = 'seeded_demo_data')`,
       )
       .get(orderId) as
@@ -143,6 +162,8 @@ export function createOrderNotifier(config: Config, db: DB, send = sendUpdateEma
           display_name: string;
           email: string;
           test_money: number;
+          report_reason: ReportReason | null;
+          report_note: string | null;
         }
       | undefined;
     if (!row) return;
@@ -157,6 +178,7 @@ export function createOrderNotifier(config: Config, db: DB, send = sendUpdateEma
         buyerContact: row.buyer_contact,
         testMoney: row.test_money === 1,
         address: row.handover_address,
+        report: row.report_reason ? { reason: row.report_reason, note: row.report_note } : null,
       },
       to,
       by,

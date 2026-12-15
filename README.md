@@ -54,6 +54,10 @@ Handover takes nobody's word for it. The buyer pays, but the money is **locked i
 
 No account is needed to buy. If the 3 days run out, the money comes back to the buyer on its own. Every listing has a handover address, where the buyer collects the item or meets the seller. Buyers see it on the product page before paying, and again on their order with an "Open in Maps" link. Buyers and sellers can reach each other with one tap: the seller's WhatsApp number (if they add one) shows on their shop, products and the buyer's order, and the buyer's contact shows on the seller's order page.
 
+**If something goes wrong, nobody else decides.** While the money is locked, the buyer can tap *Report a problem*. The seller gets an email with the reason, and the money stays locked. It ends one of the usual ways: the buyer releases it, the seller refunds, or the hold runs out and the buyer gets it back. Reports that end in a release or the seller's refund don't count against the seller. Reports still open when the hold runs out show on their public record. The buyer proves it's them with a key derived from their code, so no account is needed and the code itself is never sent.
+
+**After the handover**, the buyer gets a receipt page they can print or save as a PDF, and can rate the seller with one tap. Only the buyer can rate, because the rating is signed with their code, so every rating comes from a real, completed order.
+
 ## How the lock works
 
 The trick is a **hold invoice**. A normal Lightning-style invoice is created from a secret the *receiver* knows. A hold invoice is created from just the **hash** of a secret, so the receiving node can accept a payment but **cannot claim it** until someone reveals the secret.
@@ -75,11 +79,14 @@ Where to look in the code:
 | [`src/lib/fiber/`](src/lib/fiber/) | A typed JSON-RPC client for the Fiber node (`fnn`) |
 | [`src/lib/secret.ts`](src/lib/secret.ts) | The buyer's secret, its hash, and the 13-group typed code |
 | [`src/lib/short-code.ts`](src/lib/short-code.ts) | The optional 10-character code: the secret sealed under it in the buyer's browser |
+| [`src/lib/orders/feedback.ts`](src/lib/orders/feedback.ts) | Problem reports and ratings with no account: a report key derived from the code, and the code itself after release |
 | [`src/lib/orders/watcher.ts`](src/lib/orders/watcher.ts) | Refunds holds that ran out, and finishes payouts |
 
 ## For sellers
 
 Sellers sign in with an emailed link, set up a shop in about a minute, and share product links into their chats.
+
+**Quick sale link.** Agreed a price in a DM? The seller types what, how much and where to meet (the photo is optional) and gets a protected payment link to paste back into the chat. It has the same lock, code and refund as a normal listing, but it's kept off the shop page, so a price agreed with one buyer stays private.
 
 <img src="docs/images/seller-dashboard.png" alt="Seller dashboard with sales chart, completed and refunded orders, and recent orders" width="900">
 
@@ -96,7 +103,11 @@ Sellers sign in with an emailed link, set up a shop in about a minute, and share
 </tr>
 </table>
 
-Sellers also get an email when money locks, is released or is refunded. They get a public track record of completed orders and repeat buyers, and share links that show which chat each sale came from.
+Sellers also get an email when money locks, is released or is refunded. They get a public track record of completed orders, repeat buyers, star ratings and any open buyer reports. Share links show which chat each sale came from. The track record also comes as a **picture sized for WhatsApp Status and Instagram Stories** ("42 safe handovers · 100% handed over · ★ 4.9"), which updates as they sell. Each one they post shows their own buyers how Handover works.
+
+## Every payment, in the open
+
+[`/proof`](https://handover.13-61-244-75.sslip.io/proof) lists every payment locked on the live server's Fiber node, with live counts of how many were released at a handover, refunded, or are still locked. Each row shows its payment ID (the SHA-256 fingerprint of the buyer's code), when it locked, how it ended, and whether it came from the demo wallet or an outside Fiber wallet. It shows no names or contact details, and quick-sale items show only as "Private sale".
 
 ## Try it in 2 minutes
 
@@ -141,6 +152,7 @@ Payments run in **CKB**. RUSD is supported in the code (`NEXT_PUBLIC_PAYMENT_ASS
 |---|---|
 | **The buyer's code** | Made in the buyer's browser. The server sees only its hash until release, and wrong guesses are limited per order. |
 | **Optional short code** | A buyer can ask for a 10-character code that's easier to type. Their browser seals the secret under it (PBKDF2 + AES-GCM, bound to the order) and uploads only that sealed copy; the server opens it when the seller types the short code. The trade-off, shown to the buyer: Handover then holds a sealed copy that 50 random bits protect. Wrong short codes are limited to 10 per seller per 10 minutes, and a replaced copy can't release anything because the secret must still match the payment hash. |
+| **Reports and ratings** | A report is accepted only with a key the buyer's browser derives from their code (SHA-256, domain-separated). The server stores only the key's hash, and the key can't be turned back into the code. Ratings need the code itself, which the seller already has once the money is released. Both are rate-limited per connection. |
 | **Sign-in** | One-time emailed links (single use, 15 minutes). Links and sessions are stored only as SHA-256 hashes. Cookies are httpOnly and SameSite. |
 | **Cash-out** | Money goes only to a wallet the seller confirmed with an emailed 6-digit code. Codes are hashed and allow 5 tries; 5 codes can be sent an hour. Changing the wallet pauses cash-outs for 24 hours, and every change and cash-out is emailed. If the connection drops mid-payment, the amount stays set aside rather than risk paying twice. |
 | **Shared demo wallet** | Pays orders up to ₦200,000, 10 times an hour per connection. What it pays can't be cashed out. |
