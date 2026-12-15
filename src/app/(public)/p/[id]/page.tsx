@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { BadgeCheck, ChevronRight, Lock, MapPin, RotateCcw, ScanLine, Truck } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { YourOrderLink } from "@/components/buyer/your-order-link";
 import { FollowButton } from "@/components/storefront/follow-button";
 import { ProductGallery } from "@/components/storefront/product-gallery";
 import { ShareButton } from "@/components/storefront/share-button";
@@ -59,6 +60,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
 
           {/* The money moment: one primary action, three lines of reassurance. */}
           <div className="flex flex-col gap-4 rounded-card bg-surface p-5 shadow-1 dark:border dark:border-border">
+            <YourOrderLink productId={p.id} />
             {soldOut ? (
               <span className="inline-flex h-12 w-full items-center justify-center rounded-control bg-surface-2 text-[15px] font-medium text-text-2">
                 Sold out
@@ -88,7 +90,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
             </ul>
             <p className="flex items-center gap-2 border-t border-border pt-3 text-caption text-text-2">
               <Truck size={14} aria-hidden />
-              Meet in person or use a rider. Agree the details with the seller on WhatsApp.
+              Meet in person or use a rider. Arrange it in the chat where you found this link, or leave your number at checkout.
             </p>
           </div>
 

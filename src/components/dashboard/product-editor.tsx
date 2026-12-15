@@ -38,11 +38,14 @@ type Photo = { key: string; url?: string; preview: string };
  */
 export function ProductEditor({
   initial,
+  defaultCategory = "fashion",
   seller,
   nairaPerRusd,
   rusdDecimals,
 }: {
   initial?: EditableProduct;
+  /** The shop's own category, for new products. */
+  defaultCategory?: string;
   seller: { name: string; slug: string; verified: boolean; completedOrders: number };
   nairaPerRusd: number;
   rusdDecimals: number;
@@ -55,7 +58,7 @@ export function ProductEditor({
   const [photos, setPhotos] = useState<Photo[]>((initial?.images ?? []).map((url) => ({ key: url, url, preview: url })));
   const [title, setTitle] = useState(initial?.title ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
-  const [category, setCategory] = useState(initial?.category ?? "fashion");
+  const [category, setCategory] = useState(initial?.category ?? defaultCategory);
   const [price, setPrice] = useState(initial ? String(initial.priceNaira) : "");
   const [stock, setStock] = useState(initial ? String(initial.stock) : "1");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -105,7 +108,15 @@ export function ProductEditor({
     if (status === "active" && photos.length === 0) next.photos = "Add at least one photo before publishing";
     if (uploading) next.photos = "Wait for the photos to finish uploading";
     setErrors(next);
-    if (Object.keys(next).length) return;
+    if (Object.keys(next).length) {
+      // Bring the first problem into view; the photo error sits far above the Publish button on phones.
+      requestAnimationFrame(() => {
+        const el = document.querySelector<HTMLElement>("#product-form :is([data-field-error], [aria-invalid='true'])");
+        el?.scrollIntoView({ block: "center", behavior: "smooth" });
+        if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) el.focus({ preventScroll: true });
+      });
+      return;
+    }
     setSaving(status);
     const body = {
       title: title.trim(),
@@ -146,7 +157,7 @@ export function ProductEditor({
   };
 
   return (
-    <form onSubmit={save("active")} noValidate className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+    <form id="product-form" onSubmit={save("active")} noValidate className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div className="flex min-w-0 flex-col gap-6">
         <section className="rounded-card bg-surface p-5 shadow-1 sm:p-6 dark:border dark:border-border">
           <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
@@ -220,7 +231,7 @@ export function ProductEditor({
               e.target.value = "";
             }}
           />
-          {errors.photos && <p className="mt-2 text-caption text-danger">{errors.photos}</p>}
+          {errors.photos && <p data-field-error className="mt-2 text-caption text-danger">{errors.photos}</p>}
         </section>
 
         <section className="flex flex-col gap-5 rounded-card bg-surface p-5 shadow-1 sm:p-6 dark:border dark:border-border">

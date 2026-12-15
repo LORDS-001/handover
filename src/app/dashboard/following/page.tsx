@@ -40,7 +40,7 @@ export default async function FollowingPage() {
                         <span className="truncate">{s.name}</span>
                         {s.verified && <BadgeCheck size={15} className="shrink-0 text-accent-ink" aria-label="Verified seller" />}
                       </span>
-                      <span className="num block text-caption text-text-2">{s.completedOrders} completed orders</span>
+                      <span className="num block text-caption text-text-2">{s.completedOrders} completed {s.completedOrders === 1 ? "order" : "orders"}</span>
                     </span>
                   </Link>
                   <FollowButton sellerId={s.id} sellerName={s.name} initiallyFollowing size="sm" />

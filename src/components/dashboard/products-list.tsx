@@ -103,7 +103,7 @@ export function ProductsList({ products }: { products: ProductListRow[] }) {
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
           {visible.map((p) => (
-            <li key={p.id} className="flex gap-4 rounded-stat border border-border p-3">
+            <li key={p.id} className="flex min-w-0 gap-4 rounded-stat border border-border p-3">
               <div className="photo-frame size-24 shrink-0 overflow-hidden rounded-image bg-surface-2">
                 <ProductImage src={p.imageUrl} category={p.category} iconSize={24} />
               </div>
@@ -126,7 +126,7 @@ export function ProductsList({ products }: { products: ProductListRow[] }) {
                     </span>
                   )}
                 </p>
-                <div className="mt-auto flex gap-1 pt-2">
+                <div className="mt-auto flex flex-wrap gap-1 pt-2">
                   <Link
                     href={`/dashboard/products/${p.id}/edit`}
                     className="inline-flex h-8 items-center gap-1.5 rounded-full bg-surface-2 px-3 text-caption font-medium hover:bg-border"
@@ -139,7 +139,7 @@ export function ProductsList({ products }: { products: ProductListRow[] }) {
                       <button
                         type="button"
                         onClick={() => copyLink(p.id)}
-                        className="inline-flex h-8 items-center gap-1.5 rounded-full bg-surface-2 px-3 text-caption font-medium hover:bg-border"
+                        className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-surface-2 px-3 text-caption font-medium hover:bg-border"
                       >
                         <Link2 size={13} aria-hidden />
                         Copy link

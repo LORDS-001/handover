@@ -26,6 +26,8 @@ export interface CashOutWallet {
   onHold: boolean;
   /** Hours cash-outs pause after a change. */
   holdHours: number;
+  /** A wallet waiting for its emailed code (still valid), so a reload doesn't start over. */
+  pendingWalletId: string | null;
 }
 
 const short = (id: string) => `${id.slice(0, 6)}…${id.slice(-6)}`;
@@ -56,7 +58,9 @@ function WalletCashOut({ balance, available, decimals, wallet }: { balance: numb
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<Step>("amount");
   const [walletInput, setWalletInput] = useState("");
-  const [pending, setPending] = useState<{ walletId: string; reachable: boolean } | null>(null);
+  const [pending, setPending] = useState<{ walletId: string; reachable: boolean } | null>(
+    wallet.pendingWalletId ? { walletId: wallet.pendingWalletId, reachable: true } : null,
+  );
   const [code, setCode] = useState("");
   const [amount, setAmount] = useState("");
   const [busy, setBusy] = useState(false);
@@ -140,7 +144,7 @@ function WalletCashOut({ balance, available, decimals, wallet }: { balance: numb
         variant="secondary"
         size="lg"
         className={triggerClass}
-        onClick={() => openAt(wallet.walletId ? "amount" : "wallet")}
+        onClick={() => openAt(wallet.walletId ? "amount" : pending ? "code" : "wallet")}
         disabled={units <= BigInt(0) && !!wallet.walletId}
         icon={<ArrowUpRight size={18} aria-hidden />}
       >
@@ -149,8 +153,16 @@ function WalletCashOut({ balance, available, decimals, wallet }: { balance: numb
       {wallet.walletId && (
         <p className="text-caption opacity-75">
           To <span className="mono">{short(wallet.walletId)}</span> ·{" "}
-          <button type="button" className="font-medium underline-offset-2 hover:underline" onClick={() => openAt("wallet")}>
+          <button type="button" className="font-medium underline-offset-2 hover:underline" onClick={() => openAt(pending ? "code" : "wallet")}>
             Change
+          </button>
+        </p>
+      )}
+      {pending && (
+        <p className="text-caption opacity-75">
+          A code for <span className="mono">{short(pending.walletId)}</span> is in your email ·{" "}
+          <button type="button" className="font-medium underline-offset-2 hover:underline" onClick={() => openAt("code")}>
+            Enter code
           </button>
         </p>
       )}

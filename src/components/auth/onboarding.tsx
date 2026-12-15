@@ -14,6 +14,7 @@ const toSlug = (s: string) =>
   s
     .toLowerCase()
     .normalize("NFKD")
+    .replace(/['’]/g, "")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 32);
@@ -21,7 +22,7 @@ const toSlug = (s: string) =>
 type SlugCheck = { slug: string; available: boolean; reason: string | null };
 
 /** PRD S2: create the shop in under a minute. Name, link, what you sell. */
-export function Onboarding({ ownerName }: { ownerName?: string | null }) {
+export function Onboarding({ ownerName, host }: { ownerName?: string | null; host: string }) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
@@ -90,7 +91,7 @@ export function Onboarding({ ownerName }: { ownerName?: string | null }) {
         </span>
         <h1 className="text-h1 font-bold">{name.trim()} is open</h1>
         <p className="text-body text-text-2">
-          Your shop lives at <span className="mono font-medium text-text">handover.ng/s/{effectiveSlug}</span>. Add your first item
+          Your shop lives at <span className="mono font-medium text-text">{host}/s/{effectiveSlug}</span>. Add your first item
           and share the link in your DMs and status.
         </p>
         <div className="mt-2 flex w-full flex-col gap-2">
@@ -143,7 +144,7 @@ export function Onboarding({ ownerName }: { ownerName?: string | null }) {
             taken ? "border-danger" : "border-border",
           )}
         >
-          <span className="shrink-0 pl-3.5 text-text-3">handover.ng/s/</span>
+          <span className="shrink-0 pl-3.5 text-text-3">{host}/s/</span>
           <input
             id="slug"
             value={effectiveSlug}

@@ -33,6 +33,11 @@ describe("order emails", () => {
     expect(orderNotices(order, "expired_refunded", "timeout", url)[1].lines[0]).toMatch(/hold ended/);
   });
 
+  it("doesn't promise a cash-out for demo-wallet test money", () => {
+    expect(orderNotices(order, "completed", "seller", url)[0].lines[1]).toMatch(/now in your wallet/);
+    expect(orderNotices({ ...order, testMoney: true }, "completed", "seller", url)[0].lines[1]).toMatch(/can't be cashed out/);
+  });
+
   it("only emails the buyer if they left an email address", () => {
     expect(orderNotices({ ...order, buyerContact: "+234 801 234 5678" }, "locked", null, url)).toHaveLength(1);
     expect(orderNotices({ ...order, buyerContact: null }, "completed", "buyer", url)).toHaveLength(1);

@@ -38,7 +38,9 @@ async function Greeting() {
     );
   }
   const { awaitingHandover, awaitingPayment } = attentionCounts(db, seller.id);
-  const first = seller.display_name.split(/\s+/)[0];
+  // The owner's own name from sign-up; the shop name ("Ade's Gadgets") reads wrong as a greeting.
+  const owner = db.prepare("SELECT owner_name FROM sellers WHERE id = ?").get(seller.id) as { owner_name: string | null } | undefined;
+  const first = owner?.owner_name?.trim().split(/\s+/)[0];
   const summary =
     awaitingHandover > 0
       ? `${awaitingHandover} ${awaitingHandover === 1 ? "order is" : "orders are"} locked and ready for handover.`
@@ -48,7 +50,8 @@ async function Greeting() {
   return (
     <div className="min-w-0">
       <h1 className="truncate text-h1 font-bold">
-        {greetingFor(now)}, {first}
+        {greetingFor(now)}
+        {first ? `, ${first}` : ""}
       </h1>
       <p className="text-body text-text-2">{summary}</p>
     </div>

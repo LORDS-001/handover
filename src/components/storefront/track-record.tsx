@@ -15,7 +15,7 @@ export function TrackRecord({ record, className, dense }: { record: TrackRecordD
       Icon: Timer,
       value:
         record.completionRate === null ? "New" : `${Math.round(record.completionRate * 100)}%`,
-      label: record.completionRate === null ? "seller" : "handed over",
+      label: record.completionRate === null ? "no sales yet" : "handed over",
     },
     ...(dense ? [] : [{ Icon: Wallet, value: formatVolume(record.volumeNaira), label: "sold safely" }]),
   ];
@@ -25,7 +25,7 @@ export function TrackRecord({ record, className, dense }: { record: TrackRecordD
         <div key={label} className="flex flex-col justify-between gap-1 rounded-stat bg-surface-2 px-3 py-3">
           <dt className="flex items-center gap-1.5 text-caption text-text-2">
             {!dense && <Icon size={14} strokeWidth={1.75} aria-hidden />}
-            <span className={dense ? "leading-tight" : "truncate"}>{label}</span>
+            <span className="leading-tight">{label}</span>
           </dt>
           <dd className="num text-h2 font-bold">{value}</dd>
         </div>
