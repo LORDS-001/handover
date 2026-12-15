@@ -1,0 +1,11 @@
+stateDiagram-v2
+    [*] --> created: buyer opens checkout
+    created --> awaiting_payment: code hash sent, hold invoice made
+    awaiting_payment --> locked: invoice paid
+    awaiting_payment --> cancelled: not paid within 15 min
+    created --> cancelled
+    locked --> completed: buyer's code checks out
+    locked --> expired_refunded: seller refunds, or the 12 h hold ends
+    completed --> [*]
+    expired_refunded --> [*]
+    cancelled --> [*]

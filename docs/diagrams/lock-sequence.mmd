@@ -1,0 +1,23 @@
+sequenceDiagram
+    autonumber
+    participant B as Buyer's phone
+    participant H as Handover server
+    participant P as Platform Fiber node
+    participant W as Buyer's wallet (Fiber)
+
+    B->>B: Make a random secret R and keep it on the phone
+    B->>H: Send only its hash, sha256(R)
+    H->>P: new_invoice with that payment_hash (a hold invoice)
+    P-->>B: Invoice to pay
+    W->>P: Pay it over a payment channel
+    Note over P: Invoice status "Received":<br/>money is locked. The node can't<br/>claim it without R.
+
+    alt The handover happens
+        B->>H: R (seller scans the buyer's QR,<br/>or the buyer taps "I've received it")
+        H->>H: Check sha256(R) matches
+        H->>P: settle_invoice(hash, R)
+        Note over P: Settled: the seller is paid
+    else No handover, or the seller refunds
+        H->>P: cancel_invoice(hash)
+        P-->>W: The held payment fails back to the buyer
+    end

@@ -1,0 +1,18 @@
+flowchart TB
+    subgraph Phones["Browsers"]
+        BP["Buyer page<br/>makes the secret"]
+        SD["Seller dashboard<br/>and scanner"]
+    end
+
+    subgraph Server["One Ubuntu server"]
+        C["Caddy<br/>HTTPS"] --> APP["Next.js app<br/>order state machine"]
+        APP --> DB[("SQLite")]
+        APP -- "JSON-RPC (localhost)" --> PN["Fiber node:<br/>platform"]
+        APP -- "JSON-RPC (localhost)" --> DW["Fiber node:<br/>demo wallet"]
+    end
+
+    BP --> C
+    SD --> C
+    DW <-- "payment channel" --> PN
+    PN <-- "public channel" --> NET(("Fiber<br/>testnet"))
+    NET <--> OWN["Buyers' and sellers'<br/>own Fiber wallets"]
