@@ -13,11 +13,13 @@ import { saveCode } from "@/lib/buyer-codes";
 import { api, ApiCallError, errorMessage } from "@/lib/client/api";
 import { readRef } from "@/lib/client/ref-source";
 import { cn } from "@/lib/cn";
+import { useI18n } from "@/lib/i18n/client";
+import { holdLength } from "@/lib/i18n/durations";
+import { fmt } from "@/lib/i18n/locales";
 import { ASSET, formatNaira, formatRusd } from "@/lib/money";
 import type { BuyerOrderView } from "@/lib/orders/buyer-view";
 import { buyerKeyFor, buyerKeyHash } from "@/lib/orders/feedback";
 import { generatePreimage, paymentHashFor } from "@/lib/secret";
-import { formatHoldLength } from "@/lib/time";
 import { LockedPanel, type LockedOrder } from "./locked-panel";
 import { OwnWalletPay } from "./own-wallet-pay";
 import { YourOrderLink } from "./your-order-link";
@@ -62,8 +64,6 @@ function useDemoWallet(decimals: number) {
   return [balance, set] as const;
 }
 
-const STEPS = ["Review", "Pay", "Locked"];
-
 /**
  * Buyer checkout (PRD B1-B4). Guest checkout, no account.
  * The code is generated in this browser and saved here; only its hash is sent.
@@ -81,8 +81,11 @@ export function CheckoutFlow({
   holdHours: number;
   simulated: boolean;
 }) {
+  const { m } = useI18n();
+  const t = m.checkout;
   const toast = useToast();
   const router = useRouter();
+  const steps = [t.steps.review, t.steps.pay, t.steps.locked];
   const [step, setStep] = useState<Step>("review");
   const [contact, setContact] = useState("");
   const [orderId, setOrderId] = useState<string | null>(null);
@@ -193,10 +196,10 @@ export function CheckoutFlow({
     if (!orderId) return;
     setStep("paying");
     setError(null);
-    setPayingNote("Sending your payment");
+    setPayingNote(t.sending);
     try {
       let { order: o } = await api<{ order: BuyerOrderView }>(`/api/orders/${orderId}/pay`, {});
-      setPayingNote("Locking your money");
+      setPayingNote(t.locking);
       const until = Date.now() + 45_000;
       while (o.state === "awaiting_payment" && Date.now() < until) {
         await wait(1500);
@@ -211,7 +214,7 @@ export function CheckoutFlow({
       } else {
         setOrderId(null);
         setStep("review");
-        setError("The payment didn't go through, so the order was closed. Nothing was charged. You can try again.");
+        setError(t.paymentFailed);
       }
     } catch (e) {
       setStep("pay");
@@ -225,16 +228,16 @@ export function CheckoutFlow({
         {step === "review" ? (
           <Link href={`/p/${product.id}`} className="inline-flex items-center gap-1.5 text-small text-text-2 hover:text-text">
             <ArrowLeft size={16} aria-hidden />
-            Back to item
+            {t.backToItem}
           </Link>
         ) : (
           <span />
         )}
-        {simulated && <PreviewBadge label="Preview: payment is simulated" />}
+        {simulated && <PreviewBadge label={t.previewBadge} />}
       </div>
 
-      <ol className="grid grid-cols-3 gap-2" aria-label="Checkout progress">
-        {STEPS.map((label, i) => (
+      <ol className="grid grid-cols-3 gap-2" aria-label={t.progressLabel}>
+        {steps.map((label, i) => (
           <li key={label} className="flex flex-col gap-2" aria-current={i === stepIndex ? "step" : undefined}>
             <span className={cn("h-1 rounded-full transition-colors duration-300", i <= stepIndex ? "bg-accent" : "bg-border")} />
             <span className={cn("text-caption", i <= stepIndex ? "font-medium text-text" : "text-text-3")}>{label}</span>
@@ -249,8 +252,8 @@ export function CheckoutFlow({
           </div>
           <div className="min-w-0 flex-1">
             <p className="truncate text-body font-medium">{product.title}</p>
-            <p className="text-small text-text-2">from {product.seller.name}</p>
-            {product.address && <p className="line-clamp-2 text-caption text-text-2">Handover at {product.address}</p>}
+            <p className="text-small text-text-2">{fmt(t.fromSeller, { seller: product.seller.name })}</p>
+            {product.address && <p className="line-clamp-2 text-caption text-text-2">{fmt(t.handoverAt, { address: product.address })}</p>}
           </div>
           <div className="text-right">
             <p className="num text-body font-bold">{formatNaira(product.priceNaira)}</p>
@@ -263,47 +266,47 @@ export function CheckoutFlow({
         <section className="flex flex-col gap-5 rounded-card bg-surface p-5 shadow-1 sm:p-6 dark:border dark:border-border">
           {!error && <YourOrderLink productId={product.id} />}
           <div>
-            <h1 className="text-h1 font-bold">Pay with protection</h1>
-            <p className="mt-1 text-body text-text-2">No account needed. Here&apos;s what happens to your money:</p>
+            <h1 className="text-h1 font-bold">{t.title}</h1>
+            <p className="mt-1 text-body text-text-2">{t.intro}</p>
           </div>
           <ul className="flex flex-col gap-3">
             {[
-              { Icon: Lock, t: "It's locked, not sent", d: `${product.seller.name} can see it's there but can't take it.` },
-              { Icon: ScanLine, t: "Released when you show your code", d: "Only after you've checked the item." },
-              { Icon: RotateCcw, t: "Returned if the handover doesn't happen", d: `You have ${formatHoldLength(holdHours)} from paying to meet. If you don't, it comes back on its own.` },
-            ].map(({ Icon, t, d }) => (
-              <li key={t} className="flex gap-3">
+              { Icon: Lock, title: t.lockedTitle, d: fmt(t.lockedBody, { seller: product.seller.name }) },
+              { Icon: ScanLine, title: t.releasedTitle, d: t.releasedBody },
+              { Icon: RotateCcw, title: t.returnedTitle, d: fmt(t.returnedBody, { duration: holdLength(m, holdHours) }) },
+            ].map(({ Icon, title, d }) => (
+              <li key={title} className="flex gap-3">
                 <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent-soft text-accent-ink">
                   <Icon size={17} strokeWidth={1.75} aria-hidden />
                 </span>
                 <span>
-                  <span className="block text-body font-medium">{t}</span>
+                  <span className="block text-body font-medium">{title}</span>
                   <span className="block text-small text-text-2">{d}</span>
                 </span>
               </li>
             ))}
           </ul>
           <Input
-            label="Phone or email (optional)"
-            placeholder="So the seller can reach you"
-            hint="The seller uses it to arrange the handover with you; a WhatsApp number works best. An email also gets you order updates."
+            label={t.contactLabel}
+            placeholder={t.contactPlaceholder}
+            hint={t.contactHint}
             value={contact}
             onChange={(e) => setContact(e.target.value)}
             autoComplete="email"
           />
           {soldOut ? (
             <div className="flex flex-col gap-1 rounded-stat bg-surface-2 p-4 text-center" role="alert">
-              <p className="text-body font-medium">This item just sold out</p>
+              <p className="text-body font-medium">{t.soldOutTitle}</p>
               <p className="text-small text-text-2">
-                Nothing was charged.{" "}
+                {t.soldOutBody}{" "}
                 <Link href={`/s/${product.seller.slug}`} className="font-medium text-accent-ink hover:underline">
-                  See what else {product.seller.name} has
+                  {fmt(t.soldOutLink, { seller: product.seller.name })}
                 </Link>
               </p>
             </div>
           ) : (
             <Button size="lg" block loading={busy} onClick={toPay} icon={<Lock size={18} strokeWidth={2} aria-hidden />}>
-              Continue to payment
+              {t.continueToPayment}
             </Button>
           )}
           {error && (
@@ -316,11 +319,11 @@ export function CheckoutFlow({
 
       {(step === "pay" || step === "paying") && (
         <section className="flex flex-col gap-5 rounded-card bg-surface p-5 shadow-1 sm:p-6 dark:border dark:border-border">
-          <h1 className="sr-only">Pay for {product.title}</h1>
+          <h1 className="sr-only">{fmt(t.payHeading, { item: product.title })}</h1>
           <div className="flex items-start gap-3 rounded-stat bg-success-soft px-4 py-3">
             <KeyRound size={18} className="mt-0.5 shrink-0 text-success" aria-hidden />
             <p className="text-small text-text">
-              <span className="font-medium">Your code is ready on this device.</span> You&apos;ll see it after you pay.
+              <span className="font-medium">{t.codeReady}</span> {t.codeReadyAfter}
             </p>
           </div>
 
@@ -328,46 +331,46 @@ export function CheckoutFlow({
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-2 text-body font-medium">
                 <Wallet size={18} className="text-text-2" aria-hidden />
-                Demo wallet
+                {t.demoWallet}
               </span>
               {simulated ? (
                 <button
                   type="button"
                   onClick={() => {
                     setBalance(balance + BigInt(100) * BigInt(10) ** BigInt(rusdDecimals));
-                    toast(`Added 100 test ${ASSET}`, "info");
+                    toast(fmt(t.toppedUp, { asset: ASSET }), "info");
                   }}
                   disabled={step === "paying"}
                   className="inline-flex h-8 items-center gap-1 rounded-full bg-surface-2 px-3 text-caption font-medium text-text hover:bg-border disabled:opacity-40"
                 >
                   <Plus size={14} aria-hidden />
-                  Top up (test funds)
+                  {t.topUp}
                 </button>
               ) : (
-                <span className="text-caption text-text-2">Shared testnet wallet</span>
+                <span className="text-caption text-text-2">{t.sharedWallet}</span>
               )}
             </div>
             {simulated ? (
               <>
                 <p className="num text-h1 font-bold">{formatRusd(balance, rusdDecimals)}</p>
-                {!enough && <p className="text-small text-danger">Not enough to pay. Top up with test funds first.</p>}
+                {!enough && <p className="text-small text-danger">{t.notEnough}</p>}
               </>
             ) : live === null ? (
               <p className="flex items-center gap-2 text-small text-text-2" role="status">
                 <Loader2 size={16} className="animate-spin" aria-hidden />
-                Checking the wallet…
+                {t.checkingWallet}
               </p>
             ) : (
               <>
                 <p className="num text-h1 font-bold">{formatRusd(live.spendable, rusdDecimals)}</p>
                 {!live.ready ? (
                   <p className="text-small text-danger" role="alert">
-                    The demo wallet can&apos;t pay right now. You can still pay from your own Fiber wallet below.
+                    {t.walletUnavailable}
                   </p>
                 ) : (
                   !enough && (
                     <p className="text-small text-danger" role="alert">
-                      The demo wallet is running low. Try a cheaper item, or pay from your own Fiber wallet below.
+                      {t.walletLow}
                     </p>
                   )
                 )}
@@ -377,15 +380,15 @@ export function CheckoutFlow({
 
           <dl className="flex flex-col gap-2 text-small">
             <div className="flex justify-between">
-              <dt className="text-text-2">Item</dt>
+              <dt className="text-text-2">{t.item}</dt>
               <dd className="num">{formatNaira(product.priceNaira)}</dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-text-2">Protection</dt>
-              <dd>Free</dd>
+              <dt className="text-text-2">{t.protection}</dt>
+              <dd>{t.free}</dd>
             </div>
             <div className="flex justify-between border-t border-border pt-2 text-body font-bold">
-              <dt>You pay</dt>
+              <dt>{t.youPay}</dt>
               <dd className="num text-right">
                 {formatRusd(product.priceRusd, rusdDecimals)}
                 <span className="block text-caption font-normal text-text-2">≈ {formatNaira(product.priceNaira)}</span>
@@ -400,7 +403,7 @@ export function CheckoutFlow({
             </div>
           ) : (
             <Button size="lg" block disabled={!enough} onClick={pay} icon={<Lock size={18} strokeWidth={2} aria-hidden />}>
-              Pay {formatNaira(product.priceNaira)} with protection
+              {fmt(t.payButton, { amount: formatNaira(product.priceNaira) })}
             </Button>
           )}
           {error && (
@@ -409,7 +412,7 @@ export function CheckoutFlow({
             </p>
           )}
           {!simulated && invoice && step === "pay" && <OwnWalletPay invoice={invoice} onToggle={setWatchOwnWallet} />}
-          <p className="text-center text-caption text-text-3">Test funds only. Nothing is charged.</p>
+          <p className="text-center text-caption text-text-3">{t.testFundsNote}</p>
         </section>
       )}
 
@@ -425,14 +428,14 @@ export function CheckoutFlow({
           <div className="mt-6 flex flex-col gap-2 border-t border-border pt-5 text-left text-small text-text-2">
             <p className="flex items-center gap-2 font-medium text-text">
               <Check size={16} className="text-success" aria-hidden />
-              Next: message {product.seller.name} to agree a meetup or rider drop-off.
+              {fmt(t.nextStep, { seller: product.seller.name })}
             </p>
             <p>
-              Bookmark this page. Your order lives at{" "}
+              {t.bookmarkBefore}{" "}
               <Link href={`/o/${order.id}`} className="mono font-medium text-accent-ink hover:underline">
                 /o/{order.id}
               </Link>
-              .
+              {t.bookmarkAfter}
             </p>
           </div>
         </section>

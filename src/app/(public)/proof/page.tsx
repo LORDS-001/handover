@@ -3,6 +3,8 @@ import { Fingerprint, Lock, Network, Wallet } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { StatusChip } from "@/components/ui/chips";
+import { FiberNodes } from "@/components/proof/fiber-nodes";
+import { VerifyCode } from "@/components/proof/verify-code";
 import { CopyButton } from "@/components/ui/copy-button";
 import { ASSET, formatNaira, formatRusd } from "@/lib/money";
 import type { ClosedBy, OrderState } from "@/lib/orders/state";
@@ -38,7 +40,7 @@ const HOW = [
   {
     Icon: Network,
     title: "Off-chain, so it's fast",
-    body: "Fiber payments move inside payment channels on the CKB testnet, so they don't appear one by one on a block explorer. That's why they lock in seconds and cost almost nothing.",
+    body: "Fiber payments move inside payment channels on the CKB testnet, so they don't appear one by one on a block explorer. That's why they lock in seconds and cost almost nothing. What you can see on the explorer is the transaction that opened each channel, linked under our nodes below.",
   },
   {
     Icon: Wallet,
@@ -66,6 +68,26 @@ export default function ProofPage() {
       <Suspense fallback={<div className="skeleton h-64 rounded-card" aria-hidden />}>
         <LivePayments />
       </Suspense>
+
+      <Suspense fallback={<div className="skeleton h-48 rounded-card" aria-hidden />}>
+        <FiberNodes />
+      </Suspense>
+
+      <section id="check" aria-labelledby="check-title" className="grid scroll-mt-6 gap-6 rounded-card border border-border p-5 md:grid-cols-[1fr_1.2fr]">
+        <div className="flex flex-col gap-2">
+          <h2 id="check-title" className="text-h2 font-bold">
+            Check it yourself
+          </h2>
+          <p className="text-body text-text-2">
+            Paid for something on Handover? Your order page shows your code. Paste it here with the payment ID: if the SHA-256 of your code
+            equals the payment ID, that code, and only that code, is what releases the payment.
+          </p>
+          <p className="text-small text-text-2">
+            The check runs in your browser. Your code isn&apos;t sent anywhere, and you can run the same check in a terminal.
+          </p>
+        </div>
+        <VerifyCode />
+      </section>
 
       <section aria-labelledby="how" className="grid gap-4 sm:grid-cols-2">
         <h2 id="how" className="text-h2 font-bold sm:col-span-2">

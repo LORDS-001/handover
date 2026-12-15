@@ -9,10 +9,12 @@ import { StatusChip } from "@/components/ui/chips";
 import { PreviewBadge } from "@/components/ui/preview-badge";
 import { ProductImage } from "@/components/ui/product-image";
 import { api, errorMessage } from "@/lib/client/api";
+import { useI18n } from "@/lib/i18n/client";
+import { fmt, INTL_TAG } from "@/lib/i18n/locales";
 import { formatNaira } from "@/lib/money";
 import type { BuyerOrderView } from "@/lib/orders/buyer-view";
 import type { OrderState } from "@/lib/orders/state";
-import { formatDateTime, formatElapsed } from "@/lib/time";
+import { formatDateTimeIn, formatSpan } from "@/lib/time";
 import { formatDuration, useNow } from "./countdown";
 import { LockedPanel } from "./locked-panel";
 import { OwnWalletPay } from "./own-wallet-pay";
@@ -31,6 +33,7 @@ function Shell({ children }: { children: ReactNode }) {
 }
 
 function ItemRow({ order }: { order: BuyerOrderData }) {
+  const { m } = useI18n();
   return (
     <Link
       href={`/p/${order.product.id}`}
@@ -41,7 +44,7 @@ function ItemRow({ order }: { order: BuyerOrderData }) {
       </div>
       <div className="min-w-0 flex-1">
         <p className="truncate text-body font-medium">{order.product.title}</p>
-        <p className="text-small text-text-2">from {order.seller.name}</p>
+        <p className="text-small text-text-2">{fmt(m.order.from, { seller: order.seller.name })}</p>
       </div>
       <p className="num text-body font-bold">{formatNaira(order.amountNaira)}</p>
     </Link>
@@ -63,12 +66,13 @@ function Outcome({
   children: ReactNode;
   actions?: ReactNode;
 }) {
+  const { m } = useI18n();
   const ring = { success: "bg-success-soft text-success", accent: "bg-accent-soft text-accent-ink", muted: "bg-surface-2 text-text-2" }[tone];
   return (
     <Shell>
       <div className="flex flex-col items-center gap-3 text-center">
         <span className={`grid size-14 animate-rise place-items-center rounded-full ${ring}`}>{icon}</span>
-        <StatusChip state={state} />
+        <StatusChip state={state} label={m.common.states[state]} />
         <h1 className="text-h1 font-bold">{title}</h1>
         <div className="max-w-sm text-body text-text-2">{children}</div>
         {actions && <div className="mt-3 flex w-full max-w-sm flex-col gap-2">{actions}</div>}
@@ -87,6 +91,7 @@ function AwaitingPayment({
   preview?: boolean;
   onChange: (o: BuyerOrderData) => void;
 }) {
+  const { m } = useI18n();
   const now = useNow();
   const [paying, setPaying] = useState(false);
   const [cancelling, setCancelling] = useState(false);
@@ -101,16 +106,14 @@ function AwaitingPayment({
         <span className="grid size-14 place-items-center rounded-full bg-warning-soft text-warning">
           <Clock size={26} strokeWidth={1.75} aria-hidden />
         </span>
-        <StatusChip state="awaiting_payment" />
-        <h1 className="text-h1 font-bold">{lapsed ? "Payment window closed" : "Finish paying to lock your money"}</h1>
+        <StatusChip state="awaiting_payment" label={m.common.states.awaiting_payment} />
+        <h1 className="text-h1 font-bold">{lapsed ? m.order.windowClosedTitle : m.order.finishPayingTitle}</h1>
         <p className="max-w-sm text-body text-text-2">
-          {lapsed
-            ? "Nothing was charged. The item has been put back on sale. You can start again from the listing."
-            : "The item is held for you while you pay. Your code is already saved on this device."}
+          {lapsed ? m.order.windowClosedBody : m.order.finishPayingBody}
         </p>
         {!lapsed && (
           <p className="num rounded-full bg-surface-2 px-3 py-1 text-small font-medium" role="timer">
-            {left === null ? "--:--" : formatDuration(left)} left to pay
+            {fmt(m.order.leftToPay, { time: left === null ? "--:--" : formatDuration(left) })}
           </p>
         )}
         <div className="mt-3 flex w-full max-w-sm flex-col gap-2">
@@ -119,7 +122,7 @@ function AwaitingPayment({
               href={`/p/${order.product.id}`}
               className="inline-flex h-12 items-center justify-center rounded-control bg-accent px-5 font-medium text-on-accent hover:bg-accent-hover"
             >
-              Back to the item
+              {m.order.backToItem}
             </Link>
           ) : (
             <>
@@ -141,7 +144,7 @@ function AwaitingPayment({
                   }
                 }}
               >
-                Pay {formatNaira(order.amountNaira)} with demo wallet
+                {fmt(m.order.payWithDemo, { amount: formatNaira(order.amountNaira) })}
               </Button>
               {!preview && order.invoiceAddress && <OwnWalletPay invoice={order.invoiceAddress} />}
               <Button
@@ -161,7 +164,7 @@ function AwaitingPayment({
                   }
                 }}
               >
-                Cancel this order
+                {m.order.cancelOrder}
               </Button>
               {error && (
                 <p className="text-small text-danger" role="alert">
@@ -186,9 +189,11 @@ export function BuyerOrder({
   fallbackCode?: `0x${string}` | null;
   preview?: boolean;
 }) {
+  const { m, locale } = useI18n();
   const [order, setOrder] = useState(initial);
   const now = useNow(60_000);
   const s = order.seller;
+  const dateTime = (ms: number) => formatDateTimeIn(INTL_TAG[locale], ms);
   const live = LIVE.includes(order.state);
 
   // Follow the order while it can still change: payment landing, the seller scanning, or the refund.
@@ -222,9 +227,8 @@ export function BuyerOrder({
     case "locked": {
       const ended = now !== null && order.expiresAt !== null && now >= order.expiresAt;
       body = ended ? (
-        <Outcome icon={<Loader2 size={26} className="animate-spin" aria-hidden />} tone="muted" state="locked" title="Returning your money">
-          The hold ended before the handover. Your {formatNaira(order.amountNaira)} is on its way back. This usually takes a
-          few minutes, and you don&apos;t need to do anything.
+        <Outcome icon={<Loader2 size={26} className="animate-spin" aria-hidden />} tone="muted" state="locked" title={m.order.returningTitle}>
+          {fmt(m.order.returningBody, { amount: formatNaira(order.amountNaira) })}
         </Outcome>
       ) : (
         <Shell>
@@ -258,7 +262,7 @@ export function BuyerOrder({
           icon={<CheckCircle2 size={28} strokeWidth={1.75} aria-hidden />}
           tone="success"
           state="completed"
-          title="Handover complete"
+          title={m.order.completeTitle}
           actions={
             <>
               <RateSeller order={order} fallbackCode={fallbackCode} onRated={setOrder} />
@@ -267,31 +271,37 @@ export function BuyerOrder({
                 className="inline-flex h-11 items-center justify-center gap-2 rounded-control border border-border bg-surface-2 px-4 font-medium hover:bg-border/60"
               >
                 <ReceiptText size={18} aria-hidden />
-                View receipt
+                {m.order.viewReceipt}
               </Link>
               <Link
                 href={`/p/${order.product.id}`}
                 className="inline-flex h-12 items-center justify-center gap-2 rounded-control bg-accent px-5 font-medium text-on-accent hover:bg-accent-hover"
               >
                 <ShoppingBag size={18} aria-hidden />
-                Buy again
+                {m.order.buyAgain}
               </Link>
               <Link
                 href={`/s/${s.slug}`}
                 className="inline-flex h-11 items-center justify-center rounded-control border border-border bg-surface-2 px-4 font-medium hover:bg-border/60"
               >
-                More from {s.name}
+                {fmt(m.order.moreFrom, { seller: s.name })}
               </Link>
             </>
           }
         >
           <p>
-            {order.closedBy === "buyer" ? "You confirmed you received it, and " : "You showed your code and "}
-            <span className="num font-medium text-text">{formatNaira(order.amountNaira)}</span> was released to {s.name}
-            {order.completedAt ? <> on {formatDateTime(order.completedAt)}</> : null}.
+            {order.closedBy === "buyer" ? m.order.releasedBuyerBefore : m.order.releasedCodeBefore}
+            <span className="num font-medium text-text">{formatNaira(order.amountNaira)}</span>
+            {order.completedAt
+              ? fmt(m.order.releasedAfterOn, { seller: s.name, date: dateTime(order.completedAt) })
+              : fmt(m.order.releasedAfter, { seller: s.name })}
           </p>
           {order.lockedAt && order.completedAt && (
-            <p className="mt-2 text-small">Your money was protected for {formatElapsed(order.completedAt - order.lockedAt)}.</p>
+            <p className="mt-2 text-small">
+              {fmt(m.order.protectedFor, {
+                time: order.completedAt - order.lockedAt < 60_000 ? m.common.underAMinute : formatSpan(order.completedAt - order.lockedAt),
+              })}
+            </p>
           )}
         </Outcome>
       );
@@ -302,27 +312,30 @@ export function BuyerOrder({
           icon={<RotateCcw size={26} strokeWidth={1.75} aria-hidden />}
           tone="accent"
           state="expired_refunded"
-          title="Your money is back"
+          title={m.order.backTitle}
           actions={
             <Link
               href={`/s/${s.slug}`}
               className="inline-flex h-11 items-center justify-center rounded-control border border-border bg-surface-2 px-4 font-medium hover:bg-border/60"
             >
-              Visit {s.name}
+              {fmt(m.order.visit, { seller: s.name })}
             </Link>
           }
         >
           <p>
-            {order.closedBy === "seller" ? `${s.name} couldn’t complete this order and refunded it, so ` : "The handover didn’t happen in time, so "}
-            <span className="num font-medium text-text">{formatNaira(order.amountNaira)}</span> went back to your wallet{order.closedAt ? <> on {formatDateTime(order.closedAt)}</> : null}. {s.name} never received it.
+            {order.closedBy === "seller" ? fmt(m.order.refundedSellerBefore, { seller: s.name }) : m.order.refundedTimeBefore}
+            <span className="num font-medium text-text">{formatNaira(order.amountNaira)}</span>
+            {order.closedAt
+              ? fmt(m.order.refundedAfterOn, { seller: s.name, date: dateTime(order.closedAt) })
+              : fmt(m.order.refundedAfter, { seller: s.name })}
           </p>
         </Outcome>
       );
       break;
     case "cancelled":
       body = (
-        <Outcome icon={<CircleSlash size={26} strokeWidth={1.75} aria-hidden />} tone="muted" state="cancelled" title="Order cancelled">
-          This order was cancelled before any money was locked. Nothing was charged.
+        <Outcome icon={<CircleSlash size={26} strokeWidth={1.75} aria-hidden />} tone="muted" state="cancelled" title={m.order.cancelledTitle}>
+          {m.order.cancelledBody}
         </Outcome>
       );
       break;
@@ -331,20 +344,20 @@ export function BuyerOrder({
   return (
     <div className="mx-auto flex w-full max-w-lg flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
-        <p className="mono text-small text-text-2">Order {order.id}</p>
-        {preview && <PreviewBadge label="Preview" />}
+        <p className="mono text-small text-text-2">{fmt(m.order.orderId, { id: order.id })}</p>
+        {preview && <PreviewBadge label={m.order.preview} />}
       </div>
       {body}
       <ItemRow order={order} />
       {s.phone && order.state === "awaiting_payment" && (
         <div className="flex flex-col items-center gap-2 rounded-card border border-border p-4 text-center">
-          <p className="text-small font-medium">Arrange the handover with {s.name}</p>
-          <PhoneButtons phone={s.phone} message={`Hi ${s.name}, it's about my Handover order ${order.id} for "${order.product.title}".`} />
+          <p className="text-small font-medium">{fmt(m.order.arrangeWith, { seller: s.name })}</p>
+          <PhoneButtons m={m} phone={s.phone} message={fmt(m.order.whatsappMessage, { seller: s.name, id: order.id, item: order.product.title })} />
         </div>
       )}
       <p className="text-center text-caption text-text-3">
-        Placed {formatDateTime(order.createdAt)} ·{" "}
-        {s.phone ? `Questions about the item? Message ${s.name} on WhatsApp.` : `Questions about the item? Ask ${s.name} in the chat where you found it.`}
+        {fmt(m.order.placed, { date: dateTime(order.createdAt) })} ·{" "}
+        {fmt(s.phone ? m.order.questionsWhatsapp : m.order.questionsChat, { seller: s.name })}
       </p>
     </div>
   );
