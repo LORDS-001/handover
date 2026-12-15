@@ -6,8 +6,11 @@ import { FlowTabs } from "@/components/landing/flow-tabs";
 import { HeroStage } from "@/components/landing/hero-stage";
 import { HonestyTabs } from "@/components/landing/honesty-tabs";
 import { LandingNav } from "@/components/landing/landing-nav";
+import { DemoCta } from "@/components/landing/demo-cta";
+import { LiveActivity } from "@/components/landing/live-activity";
 import { LiveStats } from "@/components/landing/live-stats";
 import { PersonaSwitch } from "@/components/landing/persona-switch";
+import { PLATFORM_FEE_RATE } from "@/lib/catalog";
 import { cn } from "@/lib/cn";
 import { getConfig } from "@/lib/config";
 import { ASSET, formatNaira, formatRusd, nairaToRusdUnits } from "@/lib/money";
@@ -164,6 +167,25 @@ export default function Landing() {
   const config = getConfig();
   const simulated = config.ESCROW_MODE === "simulated";
   const holdHours = config.ORDER_HOLD_HOURS;
+  const feePercent = `${+(PLATFORM_FEE_RATE * 100).toFixed(2)}%`;
+  const exampleSale = 25_000;
+  const pricing = [
+    {
+      who: "Buyers",
+      price: "Free",
+      body: "You pay the price on the listing. No sign-up, no card and no checkout fee from us.",
+    },
+    {
+      who: "Sellers",
+      price: feePercent,
+      body: `Only when the buyer scans and the sale completes. On a ${formatNaira(exampleSale)} sale that's ${formatNaira(Math.round(exampleSale * PLATFORM_FEE_RATE))}.`,
+    },
+    {
+      who: "Refunds",
+      price: formatNaira(0),
+      body: "If the handover doesn't happen, the buyer gets all of it back and nobody pays a fee.",
+    },
+  ];
   const priceNaira = 25_000;
   const product = {
     title: "Vintage Levi's denim jacket",
@@ -204,9 +226,16 @@ export default function Landing() {
               Network and is released only at the physical handover. No escrow
               company holding your money.
             </p>
-            <Link href="/signup" className={cn(brandPill, "mt-8")}>
-              Start Selling Safely
-            </Link>
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+              <Link href="/signup" className={brandPill}>
+                Start Selling Safely
+              </Link>
+              <Suspense fallback={null}>
+                <DemoCta className={cn(pill, "border border-text-3/30 text-text hover:bg-white/40 disabled:opacity-70 dark:hover:bg-white/5")}>
+                  Try the demo shop
+                </DemoCta>
+              </Suspense>
+            </div>
           </div>
           <HeroStage
             product={product}
@@ -369,6 +398,45 @@ export default function Landing() {
         </div>
       </section>
 
+      {/* ── Pricing ── */}
+      <section
+        id="pricing"
+        aria-labelledby="pricing-title"
+        className="scroll-mt-4 bg-band px-5 py-24 sm:px-8 sm:py-28"
+      >
+        <div className="mx-auto max-w-[1180px]">
+          <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr] lg:items-end">
+            <div>
+              <Eyebrow>Pricing</Eyebrow>
+              <Display
+                id="pricing-title"
+                lead="No monthly fee."
+                point={`${feePercent} when you get paid.`}
+                className="mt-4 text-[clamp(34px,5vw,60px)] leading-[1]"
+              />
+            </div>
+            <p className="max-w-[460px] text-[16px] leading-[26px] text-text-2 lg:justify-self-end lg:pb-2">
+              Opening a shop, listing products and sharing links is free. We
+              only earn when a sale actually happens, so we only win when you do.
+            </p>
+          </div>
+          <ul className="mt-14 grid gap-4 md:grid-cols-3">
+            {pricing.map((p) => (
+              <li
+                key={p.who}
+                className="flex flex-col gap-3 rounded-[24px] border border-border bg-surface p-7"
+              >
+                <p className="text-small font-medium text-text-2">{p.who}</p>
+                <p className="num font-display text-[44px] leading-none tracking-[-0.03em] text-text">
+                  {p.price}
+                </p>
+                <p className="text-body text-text-2">{p.body}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
       {/* ── Under the hood ── */}
       <section
         id="under-the-hood"
@@ -416,6 +484,7 @@ export default function Landing() {
           </ol>
           <Suspense fallback={null}>
             <LiveStats />
+            <LiveActivity />
           </Suspense>
         </div>
       </section>
@@ -489,6 +558,11 @@ export default function Landing() {
             >
               Browse shops
             </Link>
+            <Suspense fallback={null}>
+              <DemoCta className={cn(pill, "text-text underline-offset-4 hover:underline disabled:opacity-70")}>
+                Try the demo shop
+              </DemoCta>
+            </Suspense>
           </div>
         </div>
       </section>
@@ -515,6 +589,12 @@ export default function Landing() {
               </Link>
               <Link href="#who" className="text-text-2 hover:text-text">
                 Who it&apos;s for
+              </Link>
+              <Link href="#pricing" className="text-text-2 hover:text-text">
+                Pricing
+              </Link>
+              <Link href="/proof" className="text-text-2 hover:text-text">
+                Live payments
               </Link>
               <Link href="/discover" className="text-text-2 hover:text-text">
                 Browse shops

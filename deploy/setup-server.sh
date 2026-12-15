@@ -202,7 +202,7 @@ SMTP_USER=
 SMTP_PASS=
 EMAIL_FROM=
 
-# 1 shows "Look around the demo shop" on the login page
+# 1 shows "Try the demo shop" (no email needed; cash-out is off there). Needs: npm run seed:demo -- --catalog-only
 DEMO_SIGNIN=0
 ENV
   chmod 640 "$ETC/handover.env"

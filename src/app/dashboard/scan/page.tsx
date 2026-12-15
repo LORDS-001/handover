@@ -1,6 +1,7 @@
 import { NoShop } from "@/components/dashboard/no-shop";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { Scanner } from "@/components/dashboard/scanner";
+import { isDemoSeller } from "@/lib/demo";
 import { handoverQueue } from "@/server/queries";
 import { sellerContext } from "@/server/seller";
 
@@ -30,7 +31,7 @@ export default async function ScanPage({ searchParams }: { searchParams: Promise
     amountNaira: o.amountNaira,
     paymentHash: o.paymentHash,
     expiresAt: o.expiresAt,
-    buyerContact: o.buyerContact,
+    buyerContact: isDemoSeller(seller.id) ? null : o.buyerContact,
     testMoney: demoPaid.has(o.id),
   }));
 
