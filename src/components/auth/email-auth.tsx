@@ -123,9 +123,12 @@ export function EmailAuth({ mode, demo = false }: { mode: "login" | "signup"; de
         {signup ? "Email me a link to start" : "Email me a sign-in link"}
       </Button>
       {demo && (
-        <Button type="button" variant="secondary" size="lg" block loading={demoBusy} onClick={tryDemo} icon={<Store size={18} aria-hidden />}>
-          Look around the demo shop
-        </Button>
+        <div className="flex flex-col gap-1.5">
+          <Button type="button" variant="secondary" size="lg" block loading={demoBusy} onClick={tryDemo} icon={<Store size={18} aria-hidden />}>
+            Try the demo shop, no email needed
+          </Button>
+          <p className="text-center text-caption text-text-3">A shared shop for trying things out. Cash-out is turned off.</p>
+        </div>
       )}
       <p className="text-center text-small text-text-2">
         {signup ? "Already selling? " : "New to Handover? "}

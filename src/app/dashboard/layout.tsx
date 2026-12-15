@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
+import { DemoBanner } from "@/components/dashboard/demo-banner";
 import { BottomTabs, Sidebar } from "@/components/dashboard/sidebar";
 import { CountBadge } from "@/components/ui/chips";
 import { attentionCounts, currentSeller } from "@/server/dashboard";
@@ -33,6 +34,9 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
       <div className="flex min-h-dvh overflow-hidden bg-surface md:min-h-[calc(100dvh-2rem)] md:rounded-window md:shadow-2 xl:min-h-[calc(100dvh-3rem)] dark:md:border dark:md:border-border">
         <Sidebar ordersBadge={badge} />
         <main id="main" className="min-w-0 flex-1 px-4 pb-28 pt-6 md:px-8 md:pb-8 md:pt-7">
+          <Suspense fallback={null}>
+            <DemoBanner />
+          </Suspense>
           {children}
         </main>
       </div>

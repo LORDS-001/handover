@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { handler, readJson, requireSeller } from "@/server/api";
+import { isDemoSeller } from "@/lib/demo";
+import { ApiError, handler, readJson, requireSeller } from "@/server/api";
 import { listingService } from "@/server/services";
 
 const Body = z.object({
@@ -13,6 +14,7 @@ const Body = z.object({
 /** Settings: the seller's shop profile. */
 export const PATCH = handler(async (req) => {
   const seller = await requireSeller();
+  if (isDemoSeller(seller.id)) throw new ApiError(403, "demo_shop", "The demo shop's profile can't be changed. Create your own shop to set yours up.");
   listingService().updateProfile(seller.id, await readJson(req, Body));
   return Response.json({ ok: true });
 });

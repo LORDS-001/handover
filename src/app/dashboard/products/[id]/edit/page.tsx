@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { isDemoSeller } from "@/lib/demo";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { ProductEditor } from "@/components/dashboard/product-editor";
 import { productById, sellerProducts } from "@/server/queries";
@@ -20,6 +21,7 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
       <ProductEditor
         nairaPerRusd={nairaPerRusd}
         rusdDecimals={rusdDecimals}
+        demo={isDemoSeller(seller.id)}
         seller={{ name: p.seller.name, slug: p.seller.slug, verified: p.seller.verified, completedOrders: data.record.completedOrders }}
         initial={{
           id: p.id,
