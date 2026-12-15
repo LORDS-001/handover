@@ -3,7 +3,7 @@ import { openDatabase, type DB } from "../db";
 import type { Escrow } from "../escrow";
 import type { Hash256, InvoiceStatus } from "../fiber/types";
 import { generatePreimage, parseCode, paymentHashFor, preimageToCode } from "../secret";
-import { OrderService } from "./service";
+import { OrderService, DEMO_WALLET_MAX_NAIRA } from "./service";
 
 /** In-memory stand-in for the seller and buyer Fiber nodes. */
 class FakeEscrow implements Escrow {
@@ -100,6 +100,7 @@ describe("happy path", () => {
       "created",
       "awaiting_payment",
       "invoice_created",
+      "demo_wallet_paid",
       "payment_sent",
       "locked",
       "code_accepted",
@@ -130,6 +131,18 @@ describe("happy path", () => {
 
     const result = await svc.payFromDemoWallet(order.id);
     expect(result.state).toBe("locked");
+  });
+});
+
+describe("demo wallet limit", () => {
+  it("won't pay big orders, and doesn't touch the invoice", async () => {
+    seed(1);
+    db.prepare("UPDATE products SET price_naira = ? WHERE id = 'PR-1'").run(DEMO_WALLET_MAX_NAIRA + 1);
+    const order = svc.start({ productId: "PR-1" });
+    await svc.commit(order.id, await paymentHashFor(generatePreimage()));
+    await expect(svc.payFromDemoWallet(order.id)).rejects.toMatchObject({ code: "over_limit" });
+    expect(svc.get(order.id).state).toBe("awaiting_payment");
+    expect(svc.events(order.id).map((e) => e.type)).not.toContain("demo_wallet_paid");
   });
 });
 

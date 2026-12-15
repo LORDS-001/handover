@@ -23,19 +23,18 @@ export interface Escrow {
   payFromDemoWallet(invoiceAddress: string): Promise<{ status: PaymentStatus; error?: string }>;
   /** Whether the hosted wallet can pay right now, and how much. Only real rails implement it. */
   demoWallet?(): Promise<DemoWalletStatus>;
-  /** Seller cash-out, real rails only: read a payment request from the seller's own Fiber wallet... */
-  readPaymentRequest?(invoice: string): Promise<PaymentRequest>;
-  /** ...pay it from the platform node... */
-  sendPayout?(invoice: string): Promise<{ status: PaymentStatus; error?: string }>;
+  /** Seller cash-out, real rails only: can the platform node reach this wallet right now?... */
+  canReach?(walletId: string, amount: bigint): Promise<boolean>;
+  /** ...pay it straight from the platform node (no invoice needed)... */
+  sendPayout?(to: { walletId: string; amount: bigint }): Promise<PayoutResult>;
   /** ...and follow it until it lands or fails. */
   payoutStatus?(paymentHash: Hash256): Promise<{ status: PaymentStatus; error?: string }>;
 }
 
-export interface PaymentRequest {
+export interface PayoutResult {
   paymentHash: Hash256;
-  /** Base units; null when the wallet left the amount open. */
-  amount: bigint | null;
-  currency: string;
+  status: PaymentStatus;
+  error?: string;
 }
 
 export interface DemoWalletStatus {
@@ -107,18 +106,30 @@ export class FiberEscrow implements Escrow {
     return { status: res.status, error: res.failed_error ?? undefined };
   }
 
-  async readPaymentRequest(invoice: string): Promise<PaymentRequest> {
-    const { invoice: parsed } = await this.seller.parseInvoice(invoice);
-    return {
-      paymentHash: parsed.data.payment_hash,
-      amount: parsed.amount ? fromHex(parsed.amount) : null,
-      currency: parsed.currency,
-    };
+  /** Keysend: the platform node pays the seller's wallet by its node ID. */
+  private keysend(walletId: string, amount: bigint, dryRun = false) {
+    return this.seller.sendPayment({
+      target_pubkey: walletId,
+      amount: toHex(amount),
+      keysend: true,
+      timeout: toHex(60),
+      ...(dryRun ? { dry_run: true } : {}),
+      ...(this.udt ? { udt_type_script: this.udt } : {}),
+    });
   }
 
-  async sendPayout(invoice: string) {
-    const res = await this.seller.sendPayment({ invoice, timeout: toHex(60) });
-    return { status: res.status, error: res.failed_error ?? undefined };
+  async canReach(walletId: string, amount: bigint) {
+    try {
+      const res = await this.keysend(walletId, amount, true);
+      return res.status !== "Failed";
+    } catch {
+      return false;
+    }
+  }
+
+  async sendPayout({ walletId, amount }: { walletId: string; amount: bigint }) {
+    const res = await this.keysend(walletId, amount);
+    return { paymentHash: res.payment_hash, status: res.status, error: res.failed_error ?? undefined };
   }
 
   async payoutStatus(paymentHash: Hash256) {

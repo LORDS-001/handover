@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { getConfig } from "@/lib/config";
 import { handler } from "@/server/api";
-import { coreServices } from "@/server/services";
+import { demoWalletStatus } from "@/server/wallet-status";
 
 /**
  * Can this deployment take payments right now? Checkout uses it to show the hosted
@@ -9,8 +9,7 @@ import { coreServices } from "@/server/services";
  */
 export const GET = handler(async () => {
   await connection();
-  const { escrow } = coreServices();
-  const wallet = escrow.demoWallet ? await escrow.demoWallet() : null;
+  const wallet = await demoWalletStatus();
   return Response.json(
     {
       payments: getConfig().ESCROW_MODE,
