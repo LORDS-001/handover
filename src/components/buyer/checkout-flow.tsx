@@ -29,6 +29,8 @@ export interface CheckoutProduct {
   priceNaira: number;
   priceRusd: string;
   seller: { name: string; slug: string };
+  /** Where the seller hands it over. */
+  address?: string | null;
 }
 
 type Step = "review" | "pay" | "paying" | "locked";
@@ -154,6 +156,7 @@ export function CheckoutFlow({
       lockedAt: o.lockedAt ?? Date.now(),
       expiresAt: o.expiresAt ?? Date.now() + holdHours * 3_600_000,
       paymentHash: o.paymentHash,
+      address: o.product.address,
     });
     setStep("locked");
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -244,6 +247,7 @@ export function CheckoutFlow({
           <div className="min-w-0 flex-1">
             <p className="truncate text-body font-medium">{product.title}</p>
             <p className="text-small text-text-2">from {product.seller.name}</p>
+            {product.address && <p className="line-clamp-2 text-caption text-text-2">Handover at {product.address}</p>}
           </div>
           <div className="text-right">
             <p className="num text-body font-bold">{formatNaira(product.priceNaira)}</p>

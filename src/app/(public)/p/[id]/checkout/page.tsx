@@ -38,6 +38,7 @@ export default async function CheckoutPage({ params }: { params: Promise<{ id: s
           priceNaira: p.priceNaira,
           priceRusd: p.priceRusd,
           seller: { name: p.seller.name, slug: p.seller.slug },
+          address: p.address,
         }}
       />
     </div>

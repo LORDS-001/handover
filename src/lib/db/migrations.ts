@@ -198,4 +198,8 @@ export const migrations: string[] = [
   ALTER TABLE sellers ADD COLUMN phone TEXT;
   ALTER TABLE orders ADD COLUMN short_code_box TEXT;
   `,
+  /* 10: where each item is handed over (a shop, a market stall, a public spot). Required to publish;
+         listings made before this have none until the seller edits them. */ `
+  ALTER TABLE products ADD COLUMN handover_address TEXT;
+  `,
 ];
