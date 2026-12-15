@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getConfig } from "@/lib/config";
 import { ASSET, formatRusd } from "@/lib/money";
 import { database } from "@/server/services";
@@ -45,6 +46,9 @@ export async function LiveStats() {
           </div>
         ))}
       </dl>
+      <Link href="/proof" className="mt-5 inline-flex text-small font-medium text-[#3CC68A] hover:underline">
+        See every payment and its ID →
+      </Link>
     </div>
   );
 }

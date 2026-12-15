@@ -44,7 +44,7 @@ async function PhoneAccountLink() {
 /** Storefront header: buyer pages are mobile-first (design.md §12). */
 export function PublicHeader() {
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-bg/85 backdrop-blur">
+    <header className="sticky top-0 z-30 border-b border-border bg-bg/85 backdrop-blur print:hidden">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
         <div className="flex items-center gap-8">
           <Logo />
@@ -52,6 +52,7 @@ export function PublicHeader() {
             <Link href="/discover" className="hover:text-text">Discover</Link>
             <Link href="/#how" className="hover:text-text">How it works</Link>
             <Link href="/#sellers" className="hover:text-text">For sellers</Link>
+            <Link href="/proof" className="hover:text-text">Live payments</Link>
           </nav>
         </div>
         <div className="flex items-center gap-2">
@@ -74,7 +75,7 @@ export function PublicHeader() {
 
 export function PublicFooter() {
   return (
-    <footer className="mt-20 border-t border-border">
+    <footer className="mt-20 border-t border-border print:hidden">
       <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 sm:flex-row sm:items-start sm:justify-between sm:px-6">
         <div className="flex max-w-sm flex-col gap-2">
           <Logo />
@@ -87,6 +88,7 @@ export function PublicFooter() {
           <Link href="/signup" className="text-text-2 hover:text-text">Start selling</Link>
           <Link href="/#how" className="text-text-2 hover:text-text">How it works</Link>
           <Link href="/#faq" className="text-text-2 hover:text-text">Questions</Link>
+          <Link href="/proof" className="text-text-2 hover:text-text">Live payments</Link>
         </div>
       </div>
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 pb-8 sm:px-6">

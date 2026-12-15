@@ -1,5 +1,6 @@
 import { Repeat, ShieldCheck, Timer, Wallet } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { RatingSummary } from "./ratings";
 import type { TrackRecord as TrackRecordData } from "@/server/queries";
 
 const compact = new Intl.NumberFormat("en-NG", { notation: "compact", maximumFractionDigits: 1 });
@@ -20,16 +21,19 @@ export function TrackRecord({ record, className, dense }: { record: TrackRecordD
     ...(dense ? [] : [{ Icon: Wallet, value: formatVolume(record.volumeNaira), label: "sold safely" }]),
   ];
   return (
-    <dl className={cn("grid grid-cols-3 gap-2", !dense && "sm:grid-cols-4", className)}>
-      {items.map(({ Icon, value, label }) => (
-        <div key={label} className="flex flex-col justify-between gap-1 rounded-stat bg-surface-2 px-3 py-3">
-          <dt className="flex items-center gap-1.5 text-caption text-text-2">
-            {!dense && <Icon size={14} strokeWidth={1.75} aria-hidden />}
-            <span className="leading-tight">{label}</span>
-          </dt>
-          <dd className="num text-h2 font-bold">{value}</dd>
-        </div>
-      ))}
-    </dl>
+    <div className={cn("flex flex-col gap-2", className)}>
+      <dl className={cn("grid grid-cols-3 gap-2", !dense && "sm:grid-cols-4")}>
+        {items.map(({ Icon, value, label }) => (
+          <div key={label} className="flex flex-col justify-between gap-1 rounded-stat bg-surface-2 px-3 py-3">
+            <dt className="flex items-center gap-1.5 text-caption text-text-2">
+              {!dense && <Icon size={14} strokeWidth={1.75} aria-hidden />}
+              <span className="leading-tight">{label}</span>
+            </dt>
+            <dd className="num text-h2 font-bold">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <RatingSummary record={record} />
+    </div>
   );
 }

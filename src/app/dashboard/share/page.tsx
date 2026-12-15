@@ -1,11 +1,12 @@
 import { NoShop } from "@/components/dashboard/no-shop";
 import { PageHeader } from "@/components/dashboard/page-header";
+import { RecordCardShare } from "@/components/dashboard/record-card-share";
 import { ShareLinks } from "@/components/dashboard/share-links";
 import { Card, CardHeader } from "@/components/ui/cards";
 import { SourceChip } from "@/components/ui/chips";
 import { ORDER_SOURCES, type OrderSource } from "@/lib/orders/service";
 import { formatNaira } from "@/lib/money";
-import { sellerProducts } from "@/server/queries";
+import { sellerProducts, trackRecord } from "@/server/queries";
 import { sellerContext } from "@/server/seller";
 
 export const metadata = { title: "Share links" };
@@ -22,6 +23,7 @@ export default async function SharePage() {
     )
     .all(seller.id) as { source: OrderSource; orders: number; sold: number }[];
   const total = bySource.reduce((n, r) => n + r.orders, 0) || 1;
+  const record = trackRecord(db, seller.id);
 
   return (
     <div className="flex flex-col gap-6">
@@ -30,6 +32,14 @@ export default async function SharePage() {
         shop={{ name: seller.display_name, slug: seller.shop_slug }}
         products={products.map((p) => ({ id: p.id, title: p.title, priceNaira: p.priceNaira, category: p.category, imageUrl: p.imageUrl }))}
       />
+      <Card>
+        <CardHeader title="Your track-record card" subtitle="A picture sized for WhatsApp Status and Instagram Stories." />
+        <RecordCardShare
+          slug={seller.shop_slug}
+          name={seller.display_name}
+          version={`${record.completedOrders}-${record.ratingCount}-${record.openReports}`}
+        />
+      </Card>
       <Card>
         <CardHeader title="Where your orders come from" subtitle="All time, by the link the buyer used." />
         <ul className="flex flex-col gap-4">

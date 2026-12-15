@@ -202,4 +202,27 @@ export const migrations: string[] = [
          listings made before this have none until the seller edits them. */ `
   ALTER TABLE products ADD COLUMN handover_address TEXT;
   `,
+  /* 11: quick sale links, buyer problem reports and ratings.
+         unlisted: a one-off link made for one chat; it isn't shown on the shop or in Discover.
+         buyer_key_hash: sha256 of a key the buyer's browser derives from their code (lib/orders/feedback.ts),
+         so a buyer can report a problem without an account and without revealing the code. */ `
+  ALTER TABLE products ADD COLUMN unlisted INTEGER NOT NULL DEFAULT 0 CHECK (unlisted IN (0, 1));
+  ALTER TABLE orders ADD COLUMN buyer_key_hash TEXT;
+
+  CREATE TABLE order_reports (
+    order_id   TEXT PRIMARY KEY REFERENCES orders(id),
+    reason     TEXT NOT NULL CHECK (reason IN ('not_as_described', 'not_received', 'seller_unresponsive', 'other')),
+    note       TEXT,
+    created_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE ratings (
+    order_id   TEXT PRIMARY KEY REFERENCES orders(id),
+    seller_id  TEXT NOT NULL REFERENCES sellers(id),
+    stars      INTEGER NOT NULL CHECK (stars BETWEEN 1 AND 5),
+    comment    TEXT,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX ratings_seller ON ratings(seller_id, created_at DESC);
+  `,
 ];

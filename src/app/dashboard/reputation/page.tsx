@@ -1,4 +1,4 @@
-import { BadgeCheck, ExternalLink, MapPin, Repeat, ShieldCheck, Timer, Wallet } from "lucide-react";
+import { BadgeCheck, ExternalLink, Flag, MapPin, Repeat, ShieldCheck, Star, Timer, Wallet } from "lucide-react";
 import Link from "next/link";
 import { NoShop } from "@/components/dashboard/no-shop";
 import { PageHeader } from "@/components/dashboard/page-header";
@@ -37,6 +37,16 @@ export default async function ReputationPage() {
       Icon: Wallet,
       title: `${formatVolume(r.volumeNaira)} sold safely`,
       body: r.medianHandoverHours !== null ? `Typical time from payment to handover: ${formatSpan(r.medianHandoverHours * 3_600_000)}.` : "Total value of completed orders.",
+    },
+    {
+      Icon: Star,
+      title: r.ratingAverage === null ? "No ratings yet" : `${r.ratingAverage.toFixed(1)} stars from ${r.ratingCount} ${r.ratingCount === 1 ? "buyer" : "buyers"}`,
+      body: "After a handover the buyer can rate you with one tap. Only buyers who paid and released the money can rate, so every rating is real.",
+    },
+    {
+      Icon: Flag,
+      title: r.openReports === 0 ? "No open buyer reports" : `${r.openReports} open buyer ${r.openReports === 1 ? "report" : "reports"}`,
+      body: "A buyer can report a problem while their money is locked. It stops counting once they release the money or you refund them. Only reports left open when the hold runs out stay on your record.",
     },
   ];
 

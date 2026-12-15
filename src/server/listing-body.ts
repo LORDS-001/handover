@@ -9,4 +9,5 @@ export const ListingBody = z.object({
   status: z.enum(["draft", "active"]),
   images: z.array(z.string().max(200)).max(8),
   address: z.string().max(300).default(""),
+  unlisted: z.boolean().default(false),
 });

@@ -5,6 +5,7 @@ import type { Hash256 } from "../fiber/types";
 import { newOrderId } from "../ids";
 import { isHash256, parseCode, paymentHashFor } from "../secret";
 import { isSealedCode, openSecret, parseShortCode, type SealedCode } from "../short-code";
+import { buyerKeyHash, MAX_RATING_COMMENT, MAX_REPORT_NOTE, REPORT_REASONS, type ReportReason } from "./feedback";
 import { canTransition, releasesStock, type ClosedBy, type OrderState } from "./state";
 
 export const ORDER_SOURCES = ["whatsapp", "instagram", "x", "direct"] as const;
@@ -35,10 +36,11 @@ export interface OrderRow {
   completed_at: number | null;
   closed_at: number | null;
   closed_by: ClosedBy | null;
+  buyer_key_hash?: string | null;
 }
 
-/** Sent after an order changes state, for emails. Must not throw or block. */
-export type OrderNotifier = (event: { orderId: string; to: OrderState; by: ClosedBy | null }) => void;
+/** Sent after an order changes state (or the buyer reports a problem), for emails. Must not throw or block. */
+export type OrderNotifier = (event: { orderId: string; to: OrderState | "reported"; by: ClosedBy | null }) => void;
 
 export type OrderErrorCode =
   | "not_found"
@@ -116,14 +118,17 @@ export class OrderService {
       this.log(order.id, to, { from: order.state, ...payload });
       return true;
     })();
-    if (changed && this.options.notify) {
-      try {
-        this.options.notify({ orderId: order.id, to, by: fields.closed_by ?? null });
-      } catch (error) {
-        console.error(`[orders] notify ${order.id}`, error);
-      }
-    }
+    if (changed) this.notify(order.id, to, fields.closed_by ?? null);
     return changed;
+  }
+
+  private notify(orderId: string, to: OrderState | "reported", by: ClosedBy | null) {
+    if (!this.options.notify) return;
+    try {
+      this.options.notify({ orderId, to, by });
+    } catch (error) {
+      console.error(`[orders] notify ${orderId}`, error);
+    }
   }
 
   /** Buyer opens checkout (B1: guest, no account). */
@@ -160,9 +165,11 @@ export class OrderService {
    * Buyer registers the hash of the code their browser generated (B2, Y1).
    * Reserves stock atomically (Y5), then asks the seller node for a hold invoice.
    */
-  async commit(orderId: string, paymentHash: string): Promise<OrderRow> {
+  async commit(orderId: string, paymentHash: string, buyerKey?: string): Promise<OrderRow> {
     const hash = paymentHash.toLowerCase();
     if (!isHash256(hash)) throw new OrderError("invalid_hash", "Payment hash must be 32 bytes of 0x hex");
+    const keyHash = buyerKey?.toLowerCase();
+    if (keyHash !== undefined && !isHash256(keyHash)) throw new OrderError("invalid_hash", "Buyer key must be 32 bytes of 0x hex");
     const order = this.get(orderId);
     if (order.state !== "created") throw new OrderError("bad_state", "Order already has a payment");
 
@@ -175,10 +182,10 @@ export class OrderService {
       try {
         const res = this.db
           .prepare(
-            `UPDATE orders SET state = 'awaiting_payment', payment_hash = ?, stock_reserved = 1, payment_due_at = ?
+            `UPDATE orders SET state = 'awaiting_payment', payment_hash = ?, stock_reserved = 1, payment_due_at = ?, buyer_key_hash = ?
              WHERE id = ? AND state = 'created'`,
           )
-          .run(hash, now + this.policy.PAYMENT_WINDOW_MINUTES * 60_000, orderId);
+          .run(hash, now + this.policy.PAYMENT_WINDOW_MINUTES * 60_000, keyHash ?? null, orderId);
         if (res.changes === 0) throw new OrderError("bad_state", "Order already has a payment");
       } catch (e) {
         if (e instanceof Error && /UNIQUE/.test(e.message)) {
@@ -377,6 +384,49 @@ export class OrderService {
       return latest;
     }
     return this.get(order.id);
+  }
+
+  /**
+   * The buyer says something is wrong while their money is locked. Nobody steps in or decides:
+   * the money stays locked, the seller is told, and it ends the usual ways (the buyer releases it,
+   * the seller refunds, or the hold runs out). The report stays on the seller's record unless the
+   * buyer releases the money or the seller refunds.
+   */
+  async report(input: { orderId: string; key: string; reason: string; note?: string }) {
+    const order = this.get(input.orderId);
+    if (order.state !== "locked") throw new OrderError("bad_state", "You can report a problem only while your money is locked");
+    if (!order.buyer_key_hash) {
+      throw new OrderError("bad_state", "This order was placed before problem reports existed. Message the seller instead.");
+    }
+    if (!isHash256(input.key.toLowerCase()) || (await buyerKeyHash(input.key)) !== order.buyer_key_hash) {
+      throw new OrderError("forbidden", "Report from the phone you paid with");
+    }
+    if (!REPORT_REASONS.includes(input.reason as ReportReason)) throw new OrderError("bad_state", "Pick what went wrong");
+    const note = input.note?.trim().replace(/\s+/g, " ").slice(0, MAX_REPORT_NOTE) || null;
+    const added = this.db
+      .prepare("INSERT OR IGNORE INTO order_reports (order_id, reason, note, created_at) VALUES (?, ?, ?, ?)")
+      .run(order.id, input.reason, note, this.now());
+    if (added.changes === 0) throw new OrderError("bad_state", "You've already reported a problem with this order");
+    this.log(order.id, "problem_reported", { reason: input.reason });
+    this.notify(order.id, "reported", "buyer");
+  }
+
+  /** After the handover the buyer rates the seller, proving it's them with their code. They can change the rating later. */
+  async rate(input: { orderId: string; code: string; stars: number; comment?: string }) {
+    const order = this.get(input.orderId);
+    if (order.state !== "completed" || !order.payment_hash) throw new OrderError("bad_state", "You can rate an order once it's handed over");
+    const preimage = parseCode(input.code);
+    if (!preimage || (await paymentHashFor(preimage)) !== order.payment_hash) {
+      throw new OrderError("wrong_code", "Rate from the phone you paid with");
+    }
+    if (!Number.isInteger(input.stars) || input.stars < 1 || input.stars > 5) throw new OrderError("bad_state", "Pick 1 to 5 stars");
+    const comment = input.comment?.trim().replace(/\s+/g, " ").slice(0, MAX_RATING_COMMENT) || null;
+    this.db
+      .prepare(
+        `INSERT INTO ratings (order_id, seller_id, stars, comment, created_at) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT (order_id) DO UPDATE SET stars = excluded.stars, comment = excluded.comment, created_at = excluded.created_at`,
+      )
+      .run(order.id, order.seller_id, input.stars, comment, this.now());
   }
 
   /** Buyer backs out before paying. */
