@@ -11,6 +11,7 @@ import { normalisePhone } from "./phone";
  */
 
 export const MAX_PHOTOS = 4;
+export const MAX_ADDRESS = 160;
 
 export type ListingErrorCode = "not_found" | "invalid_listing" | "invalid_photo" | "invalid_profile";
 
@@ -33,6 +34,8 @@ export interface ListingInput {
   stock: number;
   status: "draft" | "active";
   images: string[];
+  /** Where the buyer collects the item or meets the seller. Required to publish. */
+  address: string;
 }
 
 export interface ProfileInput {
@@ -65,6 +68,11 @@ export class ListingService {
     const title = input.title.trim().replace(/\s+/g, " ");
     if (title.length < 3 || title.length > 80) throw new ListingError("invalid_listing", "Add a short title buyers will recognise", "title");
     const description = input.description.trim().slice(0, 1000);
+    const address = (input.address ?? "").trim().replace(/\s+/g, " ");
+    if (address.length > MAX_ADDRESS) throw new ListingError("invalid_listing", `Keep the address under ${MAX_ADDRESS} characters`, "address");
+    if (input.status === "active" && address.length < 5) {
+      throw new ListingError("invalid_listing", "Add where the buyer collects it, like a street, area and city", "address");
+    }
     if (!CATEGORIES.some((c) => c.id === input.category)) throw new ListingError("invalid_listing", "Pick a category", "category");
     if (!Number.isInteger(input.priceNaira) || input.priceNaira < 100 || input.priceNaira > 100_000_000) {
       throw new ListingError("invalid_listing", "Set a price between ₦100 and ₦100,000,000", "price");
@@ -85,7 +93,7 @@ export class ListingService {
     if (input.status === "active" && images.length === 0) {
       throw new ListingError("invalid_listing", "Add at least one photo before publishing", "photos");
     }
-    return { ...input, title, description, images };
+    return { ...input, title, description, images, address };
   }
 
   private writeImages(productId: string, images: string[]) {
@@ -105,10 +113,10 @@ export class ListingService {
     this.db.transaction(() => {
       this.db
         .prepare(
-          `INSERT INTO products (id, seller_id, title, description, price_naira, price_rusd, stock, status, category, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO products (id, seller_id, title, description, price_naira, price_rusd, stock, status, category, handover_address, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
-        .run(id, sellerId, input.title, input.description, input.priceNaira, this.priceUnits(input.priceNaira), input.stock, input.status, input.category, now, now);
+        .run(id, sellerId, input.title, input.description, input.priceNaira, this.priceUnits(input.priceNaira), input.stock, input.status, input.category, input.address || null, now, now);
       this.writeImages(id, input.images);
     })();
     return id;
@@ -120,10 +128,10 @@ export class ListingService {
     this.db.transaction(() => {
       this.db
         .prepare(
-          `UPDATE products SET title = ?, description = ?, price_naira = ?, price_rusd = ?, stock = ?, status = ?, category = ?, updated_at = ?
+          `UPDATE products SET title = ?, description = ?, price_naira = ?, price_rusd = ?, stock = ?, status = ?, category = ?, handover_address = ?, updated_at = ?
            WHERE id = ? AND seller_id = ?`,
         )
-        .run(input.title, input.description, input.priceNaira, this.priceUnits(input.priceNaira), input.stock, input.status, input.category, this.now(), id, sellerId);
+        .run(input.title, input.description, input.priceNaira, this.priceUnits(input.priceNaira), input.stock, input.status, input.category, input.address || null, this.now(), id, sellerId);
       this.writeImages(id, input.images);
     })();
   }

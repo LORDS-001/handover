@@ -238,6 +238,7 @@ export function BuyerOrder({
               expiresAt: order.expiresAt ?? (order.lockedAt ?? order.createdAt) + HOLD_MS,
               paymentHash: order.paymentHash,
               sellerPhone: s.phone,
+              address: order.product.address,
             }}
             onRelease={async (code) => {
               setOrder((await api<{ order: BuyerOrderData }>(`/api/orders/${order.id}/release`, { code })).order);

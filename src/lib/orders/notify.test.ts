@@ -25,6 +25,12 @@ describe("order emails", () => {
     expect(buyer.to).toBe("buyer@example.com");
     expect(buyer.button.url).toBe("https://handover.test/o/HO-ABC123");
     expect(buyer.lines.join(" ")).toContain("₦25,000");
+    expect(buyer.lines.join(" ")).not.toContain("Handover address");
+  });
+
+  it("tells the buyer where to collect the item", () => {
+    const [, buyer] = orderNotices({ ...order, address: "Shop 4, Yaba Market, Lagos" }, "locked", null, url);
+    expect(buyer.lines).toContain("Handover address: Shop 4, Yaba Market, Lagos");
   });
 
   it("says who released or refunded", () => {

@@ -1,4 +1,4 @@
-import { Check, Circle, ExternalLink, ScanLine } from "lucide-react";
+import { Check, Circle, ExternalLink, MapPin, ScanLine } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CountdownRing } from "@/components/buyer/countdown";
@@ -93,6 +93,12 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                   <StatusChip state={order.state} />
                   <SourceChip source={order.source} />
                 </div>
+                {order.product.address && (
+                  <p className="mt-1.5 flex items-start gap-1 text-caption text-text-2">
+                    <MapPin size={12} className="mt-0.5 shrink-0" aria-hidden />
+                    {order.product.address}
+                  </p>
+                )}
               </div>
               <div className="text-right">
                 <p className="num text-h1 font-bold">{formatNaira(order.amountNaira)}</p>

@@ -24,6 +24,7 @@ export interface EditableProduct {
   status: "draft" | "active" | "archived";
   images: string[];
   lockedNow: number;
+  address: string;
 }
 
 const MAX_PHOTOS = 4;
@@ -39,6 +40,7 @@ type Photo = { key: string; url?: string; preview: string };
 export function ProductEditor({
   initial,
   defaultCategory = "fashion",
+  defaultAddress = "",
   seller,
   nairaPerRusd,
   rusdDecimals,
@@ -46,6 +48,8 @@ export function ProductEditor({
   initial?: EditableProduct;
   /** The shop's own category, for new products. */
   defaultCategory?: string;
+  /** The address on the seller's last listing, for new products. */
+  defaultAddress?: string;
   seller: { name: string; slug: string; verified: boolean; completedOrders: number };
   nairaPerRusd: number;
   rusdDecimals: number;
@@ -61,6 +65,7 @@ export function ProductEditor({
   const [category, setCategory] = useState(initial?.category ?? defaultCategory);
   const [price, setPrice] = useState(initial ? String(initial.priceNaira) : "");
   const [stock, setStock] = useState(initial ? String(initial.stock) : "1");
+  const [address, setAddress] = useState(initial ? initial.address : defaultAddress);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState<"draft" | "active" | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -105,6 +110,7 @@ export function ProductEditor({
     if (title.trim().length < 3) next.title = "Add a short title buyers will recognise";
     if (priceNaira < 100) next.price = "Set a price of at least ₦100";
     if (!Number.isInteger(Number(stock)) || Number(stock) < 0) next.stock = "Stock must be 0 or more";
+    if (status === "active" && address.trim().length < 5) next.address = "Add where the buyer collects it, like a street, area and city";
     if (status === "active" && photos.length === 0) next.photos = "Add at least one photo before publishing";
     if (uploading) next.photos = "Wait for the photos to finish uploading";
     setErrors(next);
@@ -126,6 +132,7 @@ export function ProductEditor({
       stock: Number(stock),
       status,
       images: photos.map((p) => p.url!),
+      address: address.trim(),
     };
     try {
       if (initial) await api(`/api/products/${initial.id}`, body, { method: "PATCH" });
@@ -248,7 +255,7 @@ export function ProductEditor({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               maxLength={1000}
-              placeholder="Condition, size, what's included, where you can meet."
+              placeholder="Condition, size, what's included."
               className="rounded-control border border-border bg-surface-2 px-3.5 py-2.5 text-body outline-none placeholder:text-text-3 focus:border-accent-ink focus:ring-2 focus:ring-accent/40"
             />
             <p className="num text-right text-caption text-text-3">{description.length}/1000</p>
@@ -298,6 +305,19 @@ export function ProductEditor({
               className="num"
             />
           </div>
+          <Input
+            label="Handover address"
+            value={address}
+            onChange={(e) => {
+              setAddress(e.target.value);
+              clearError("address");
+            }}
+            error={errors.address || undefined}
+            placeholder="Shop 14, Computer Village, Ikeja, Lagos"
+            maxLength={160}
+            autoComplete="street-address"
+            hint="Where the buyer collects it or meets you. Buyers see it before they pay, so a shop or public place is safest."
+          />
         </section>
       </div>
 

@@ -49,6 +49,8 @@ export interface ProductDetail extends ProductSummary {
   description: string;
   status: "draft" | "active" | "archived";
   images: string[];
+  /** Where the item is handed over. Null on listings made before it was required. */
+  address: string | null;
 }
 
 export interface OrderView {
@@ -69,7 +71,7 @@ export interface OrderView {
   closedAt: number | null;
   /** Who ended it: the seller (scan or refund), the buyer (confirmed delivery) or the hold running out. */
   closedBy: ClosedBy | null;
-  product: { id: string; title: string; category: string; imageUrl: string | null };
+  product: { id: string; title: string; category: string; imageUrl: string | null; address: string | null };
   seller: SellerSummary;
 }
 
@@ -85,6 +87,8 @@ export interface SellerProductRow {
   unitsSold: number;
   lockedNow: number;
   updatedAt: number;
+  /** No handover address yet (listings made before it was required). */
+  needsAddress: number;
 }
 
 /* ── Helpers ───────────────────────────────────────────────────────────── */
@@ -227,13 +231,15 @@ export function shopBySlug(db: DB, slug: string) {
 
 export function productById(db: DB, id: string) {
   const row = db
-    .prepare(`${PRODUCT_SELECT.replace("SELECT p.id,", "SELECT p.description, p.status, p.id,")} WHERE p.id = ?`)
-    .get(id) as (ProductRow & { seller_id: string; description: string; status: ProductDetail["status"] }) | undefined;
+    .prepare(`${PRODUCT_SELECT.replace("SELECT p.id,", "SELECT p.description, p.status, p.handover_address, p.id,")} WHERE p.id = ?`)
+    .get(id) as
+    | (ProductRow & { seller_id: string; description: string; status: ProductDetail["status"]; handover_address: string | null })
+    | undefined;
   if (!row) return null;
   const images = (
     db.prepare("SELECT url FROM product_images WHERE product_id = ? ORDER BY position").all(id) as { url: string }[]
   ).map((r) => r.url);
-  const product: ProductDetail = { ...toProduct(row), description: row.description, status: row.status, images };
+  const product: ProductDetail = { ...toProduct(row), description: row.description, status: row.status, images, address: row.handover_address };
   const more = (
     db
       .prepare(`${PRODUCT_SELECT} WHERE p.seller_id = ? AND p.id != ? AND p.status = 'active' AND p.stock > 0 ORDER BY p.created_at DESC LIMIT 4`)
@@ -245,7 +251,7 @@ export function productById(db: DB, id: string) {
 /* ── Orders ────────────────────────────────────────────────────────────── */
 
 const ORDER_SELECT = `
-  SELECT o.*, p.title AS product_title, p.category AS product_category,
+  SELECT o.*, p.title AS product_title, p.category AS product_category, p.handover_address AS product_address,
          (SELECT url FROM product_images i WHERE i.product_id = p.id ORDER BY position LIMIT 1) AS product_image,
          s.display_name, s.shop_slug, s.verified, s.location, s.avatar_url, s.phone
   FROM orders o JOIN products p ON p.id = o.product_id JOIN sellers s ON s.id = o.seller_id`;
@@ -270,6 +276,7 @@ type OrderRowJoined = {
   product_title: string;
   product_category: string;
   product_image: string | null;
+  product_address: string | null;
   seller_id: string;
 } & Omit<SellerRow, "id" | "bio" | "cover_url" | "created_at">;
 
@@ -289,7 +296,7 @@ const toOrder = (r: OrderRowJoined): OrderView => ({
   completedAt: r.completed_at,
   closedAt: r.closed_at,
   closedBy: r.closed_by,
-  product: { id: r.product_id, title: r.product_title, category: r.product_category, imageUrl: r.product_image },
+  product: { id: r.product_id, title: r.product_title, category: r.product_category, imageUrl: r.product_image, address: r.product_address },
   seller: toSummary({ ...r, id: r.seller_id, bio: null, cover_url: null, created_at: 0 }),
 });
 
@@ -341,7 +348,8 @@ export function sellerProducts(db: DB, sellerId: string): SellerProductRow[] {
       `SELECT p.id, p.title, p.price_naira AS priceNaira, p.price_rusd AS priceRusd, p.stock, p.status, p.category,
               p.updated_at AS updatedAt, ${FIRST_IMAGE} AS imageUrl,
               (SELECT COUNT(*) FROM orders o WHERE o.product_id = p.id AND o.state = 'completed') AS unitsSold,
-              (SELECT COUNT(*) FROM orders o WHERE o.product_id = p.id AND o.state = 'locked') AS lockedNow
+              (SELECT COUNT(*) FROM orders o WHERE o.product_id = p.id AND o.state = 'locked') AS lockedNow,
+              p.handover_address IS NULL AS needsAddress
        FROM products p WHERE p.seller_id = ? AND p.status != 'archived'
        ORDER BY p.status = 'draft' DESC, p.updated_at DESC`,
     )

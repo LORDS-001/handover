@@ -16,7 +16,8 @@ export interface BuyerOrderView {
   paymentHash: string | null;
   /** Only while waiting for payment: the hold invoice, for buyers paying from their own Fiber wallet. */
   invoiceAddress: string | null;
-  product: { id: string; title: string; category: string; imageUrl: string | null };
+  /** address: where the seller hands the item over. It's on the public product page too. */
+  product: { id: string; title: string; category: string; imageUrl: string | null; address: string | null };
   seller: { name: string; slug: string; phone: string | null };
 }
 
