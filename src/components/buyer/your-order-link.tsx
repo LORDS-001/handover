@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { recentOrderFor } from "@/lib/buyer-codes";
 import { cn } from "@/lib/cn";
+import { useI18n } from "@/lib/i18n/client";
 
 /**
  * "You already have an order for this" — the way back for a buyer who reopens the
@@ -12,6 +13,7 @@ import { cn } from "@/lib/cn";
  * this browser, so this renders nothing until it has looked.
  */
 export function YourOrderLink({ productId, className }: { productId: string; className?: string }) {
+  const { m } = useI18n();
   const [orderId, setOrderId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -30,8 +32,8 @@ export function YourOrderLink({ productId, className }: { productId: string; cla
     >
       <Receipt size={18} className="shrink-0 text-accent-ink" aria-hidden />
       <span className="min-w-0 flex-1">
-        <span className="block font-medium">You have an order for this item</span>
-        <span className="block text-text-2">Open it to see your code and where it stands.</span>
+        <span className="block font-medium">{m.orderLink.title}</span>
+        <span className="block text-text-2">{m.orderLink.body}</span>
       </span>
       <ArrowRight size={16} className="shrink-0 text-accent-ink" aria-hidden />
     </Link>

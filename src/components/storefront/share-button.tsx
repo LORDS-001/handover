@@ -3,9 +3,11 @@
 import { Share2 } from "lucide-react";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
+import { useI18n } from "@/lib/i18n/client";
 
 /** Uses the phone's share sheet when there is one, otherwise copies the link. */
-export function ShareButton({ path, title, className, label = "Share" }: { path: string; title: string; className?: string; label?: string }) {
+export function ShareButton({ path, title, className, label }: { path: string; title: string; className?: string; label?: string }) {
+  const { m } = useI18n();
   const toast = useToast();
   const share = async () => {
     const url = new URL(path, window.location.origin).toString();
@@ -15,9 +17,9 @@ export function ShareButton({ path, title, className, label = "Share" }: { path:
         return;
       }
       await navigator.clipboard.writeText(url);
-      toast("Link copied");
+      toast(m.product.linkCopied);
     } catch (e) {
-      if ((e as Error).name !== "AbortError") toast("Couldn't share. Copy the address bar instead.", "error");
+      if ((e as Error).name !== "AbortError") toast(m.product.shareFailed, "error");
     }
   };
   return (
@@ -30,7 +32,7 @@ export function ShareButton({ path, title, className, label = "Share" }: { path:
       )}
     >
       <Share2 size={18} strokeWidth={1.75} aria-hidden />
-      {label}
+      {label ?? m.product.share}
     </button>
   );
 }

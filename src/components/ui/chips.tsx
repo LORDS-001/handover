@@ -39,12 +39,12 @@ const STATUS: Record<OrderState, { Icon: LucideIcon; tone: string }> = {
 };
 
 /** Order status: always icon plus label, never colour alone (design.md §2). */
-export function StatusChip({ state, className }: { state: OrderState; className?: string }) {
+export function StatusChip({ state, label, className }: { state: OrderState; label?: string; className?: string }) {
   const { Icon, tone } = STATUS[state];
   return (
     <Chip className={cn(tone, className)}>
       <Icon size={14} strokeWidth={2} aria-hidden />
-      {STATE_LABEL[state]}
+      {label ?? STATE_LABEL[state]}
     </Chip>
   );
 }
