@@ -31,3 +31,19 @@ export function nairaToRusdUnits(amountNaira: number, nairaPerRusd: number, deci
   // Work in kobo to avoid floating point on the integer side.
   return (BigInt(Math.round(amountNaira * 100)) * scale) / BigInt(Math.round(nairaPerRusd * 100));
 }
+
+/** What a person types ("12.5", "1,000") → base units. Null if it isn't a plain amount with at most `decimals` places. */
+export function parseUnits(input: string, decimals: number): bigint | null {
+  const m = /^(\d{1,20})(?:\.(\d*))?$/.exec(input.trim().replace(/,/g, ""));
+  if (!m) return null;
+  const frac = m[2] ?? "";
+  if (frac.length > decimals) return null;
+  return BigInt(m[1]) * BigInt(10) ** BigInt(decimals) + BigInt(frac.padEnd(decimals, "0") || "0");
+}
+
+/** Base units → the plain number a person would type: "4.95", "12". */
+export function unitsToInput(units: bigint, decimals: number): string {
+  const base = BigInt(10) ** BigInt(decimals);
+  const frac = (units % base).toString().padStart(decimals, "0").replace(/0+$/, "");
+  return `${units / base}${frac ? `.${frac}` : ""}`;
+}

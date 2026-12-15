@@ -1,116 +1,279 @@
 "use client";
 
-import { ArrowUpRight, Landmark } from "lucide-react";
+import { ArrowUpRight, Landmark, ShieldCheck, TriangleAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { PreviewBadge } from "@/components/ui/preview-badge";
 import { useToast } from "@/components/ui/toast";
 import { api, errorMessage } from "@/lib/client/api";
-import { formatNaira, formatRusd } from "@/lib/money";
+import { ASSET, formatNaira, formatRusd, parseUnits, unitsToInput } from "@/lib/money";
+import { formatDateTime } from "@/lib/time";
 
 const BANKS = ["Access Bank", "GTBank", "Kuda", "Moniepoint", "OPay", "Zenith Bank"];
 
 const triggerClass =
   "border-transparent bg-surface hover:bg-surface-2 dark:bg-accent dark:text-on-accent dark:hover:bg-accent-hover";
 
+export interface CashOutWallet {
+  /** The confirmed wallet, or null. */
+  walletId: string | null;
+  /** When cash-outs to it may start (ms). */
+  activeAt: number | null;
+  /** Paused after a recent change. */
+  onHold: boolean;
+  /** Hours cash-outs pause after a change. */
+  holdHours: number;
+}
+
+const short = (id: string) => `${id.slice(0, 6)}…${id.slice(-6)}`;
+
 /**
  * PRD S7. With live payments, sellers cash out for real to their own Fiber wallet.
  * In preview mode it stays the bank form, which moves no money.
  */
-export function CashOut({ balance, live }: { balance: number; live?: { available: string; decimals: number } }) {
-  return live ? <WalletCashOut balance={balance} available={live.available} decimals={live.decimals} /> : <BankCashOut balance={balance} />;
+export function CashOut({
+  balance,
+  live,
+}: {
+  balance: number;
+  live?: { available: string; decimals: number; wallet: CashOutWallet };
+}) {
+  return live ? <WalletCashOut balance={balance} {...live} /> : <BankCashOut balance={balance} />;
 }
 
-/** Real: the seller pastes a payment request from their own Fiber wallet and the platform pays it. */
-function WalletCashOut({ balance, available, decimals }: { balance: number; available: string; decimals: number }) {
+type Step = "wallet" | "code" | "amount";
+
+/**
+ * Real: the money goes to the seller's saved Fiber wallet. Adding or changing that wallet
+ * needs a code from the seller's sign-in email, so a stolen session can't redirect money.
+ */
+function WalletCashOut({ balance, available, decimals, wallet }: { balance: number; available: string; decimals: number; wallet: CashOutWallet }) {
   const router = useRouter();
   const toast = useToast();
-  const fieldId = useId();
   const [open, setOpen] = useState(false);
-  const [invoice, setInvoice] = useState("");
-  const [sending, setSending] = useState(false);
+  const [step, setStep] = useState<Step>("amount");
+  const [walletInput, setWalletInput] = useState("");
+  const [pending, setPending] = useState<{ walletId: string; reachable: boolean } | null>(null);
+  const [code, setCode] = useState("");
+  const [amount, setAmount] = useState("");
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const units = BigInt(available);
-  const amount = formatRusd(units, decimals);
+  const availableText = formatRusd(units, decimals);
+  const onHold = wallet.onHold;
 
-  const submit = async () => {
-    if (!invoice.trim()) return setError("Paste the payment request from your wallet first.");
-    setSending(true);
+  const openAt = (s: Step) => {
+    setStep(s);
+    setError(null);
+    setOpen(true);
+  };
+  const run = async (work: () => Promise<void>) => {
+    setBusy(true);
     setError(null);
     try {
-      const res = await api<{ payout: { status: string; amount: string } }>("/api/payouts", { invoice });
+      await work();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const sendCode = () =>
+    run(async () => {
+      if (!walletInput.trim()) throw new Error("Enter your Fiber wallet ID first.");
+      const res = await api<{ pending: string; reachable: boolean }>("/api/payouts/wallet", { walletId: walletInput });
+      setPending({ walletId: res.pending, reachable: res.reachable });
+      setCode("");
+      setStep("code");
+    });
+
+  const confirm = () =>
+    run(async () => {
+      const res = await api<{ walletId: string; activeAt: number; onHold: boolean }>("/api/payouts/wallet/confirm", { code });
+      setPending(null);
+      setWalletInput("");
+      router.refresh();
+      if (res.onHold) {
+        setOpen(false);
+        toast(`Wallet changed. Cash-outs to it start ${formatDateTime(res.activeAt)}.`);
+      } else {
+        toast("Wallet saved");
+        if (units > BigInt(0)) setStep("amount");
+        else setOpen(false);
+      }
+    });
+
+  const cashOut = () =>
+    run(async () => {
+      const value = parseUnits(amount, decimals);
+      if (value === null || value <= BigInt(0)) throw new Error(`Enter an amount in ${ASSET}, like 2.5`);
+      if (value > units) throw new Error(`You have ${availableText} available.`);
+      const res = await api<{ payout: { status: string; amount: string } }>("/api/payouts", { amount: value.toString() });
       setOpen(false);
-      setInvoice("");
+      setAmount("");
       toast(
         res.payout.status === "sent"
           ? `${formatRusd(res.payout.amount, decimals)} sent to your wallet`
           : `${formatRusd(res.payout.amount, decimals)} is on its way to your wallet`,
       );
       router.refresh();
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setSending(false);
-    }
+    });
+
+  const titles: Record<Step, string> = {
+    wallet: wallet.walletId ? "Change your cash-out wallet" : "Add your cash-out wallet",
+    code: "Check your email",
+    amount: "Cash out to your Fiber wallet",
+  };
+  const descriptions: Record<Step, string> = {
+    wallet: "Your money only ever goes to this wallet.",
+    code: "We sent a 6-digit code to the email you sign in with.",
+    amount: `Available: ${availableText} (about ${formatNaira(balance)})`,
   };
 
   return (
-    <>
-      <Button variant="secondary" size="lg" className={triggerClass} onClick={() => setOpen(true)} disabled={units <= BigInt(0)} icon={<ArrowUpRight size={18} aria-hidden />}>
-        Cash out
+    <div className="flex flex-col items-start gap-2 sm:items-end">
+      <Button
+        variant="secondary"
+        size="lg"
+        className={triggerClass}
+        onClick={() => openAt(wallet.walletId ? "amount" : "wallet")}
+        disabled={units <= BigInt(0) && !!wallet.walletId}
+        icon={<ArrowUpRight size={18} aria-hidden />}
+      >
+        {wallet.walletId ? "Cash out" : "Add wallet to cash out"}
       </Button>
-      <Dialog open={open} onClose={() => !sending && setOpen(false)} title="Cash out to your Fiber wallet" description={`Available: ${amount} (about ${formatNaira(balance)})`}>
+      {wallet.walletId && (
+        <p className="text-caption opacity-75">
+          To <span className="mono">{short(wallet.walletId)}</span> ·{" "}
+          <button type="button" className="font-medium underline-offset-2 hover:underline" onClick={() => openAt("wallet")}>
+            Change
+          </button>
+        </p>
+      )}
+
+      <Dialog open={open} onClose={() => !busy && setOpen(false)} title={titles[step]} description={descriptions[step]}>
         <form
           className="flex flex-col gap-4"
           onSubmit={(e) => {
             e.preventDefault();
-            void submit();
+            void (step === "wallet" ? sendCode() : step === "code" ? confirm() : cashOut());
           }}
         >
-          <ol className="flex list-decimal flex-col gap-1 pl-5 text-small text-text-2">
-            <li>In your Fiber wallet, create a payment request (an invoice) for up to {amount}.</li>
-            <li>Copy it and paste it below. We send the money straight to your wallet.</li>
-          </ol>
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor={fieldId} className="text-small font-medium">
-              Payment request
-            </label>
-            <textarea
-              id={fieldId}
-              rows={4}
-              value={invoice}
-              onChange={(e) => {
-                setInvoice(e.target.value);
-                setError(null);
-              }}
-              placeholder="fibt1…"
-              spellCheck={false}
-              autoCapitalize="off"
-              autoCorrect="off"
-              aria-invalid={error ? true : undefined}
-              aria-describedby={error ? `${fieldId}-error` : undefined}
-              className={`mono w-full resize-none break-all rounded-control border bg-surface-2 px-3.5 py-2.5 text-small text-text outline-none placeholder:text-text-3 focus:border-accent-ink focus:ring-2 focus:ring-accent/40 ${error ? "border-danger" : "border-border"}`}
-            />
-            {error && (
-              <p id={`${fieldId}-error`} className="text-small text-danger" role="alert">
-                {error}
+          {step === "wallet" && (
+            <>
+              <Input
+                label="Fiber wallet ID"
+                hint="In your Fiber wallet, look for your node ID: 66 letters and numbers starting with 02 or 03."
+                value={walletInput}
+                onChange={(e) => {
+                  setWalletInput(e.target.value);
+                  setError(null);
+                }}
+                error={error ?? undefined}
+                className="mono text-small"
+                placeholder="02…"
+                spellCheck={false}
+                autoCapitalize="off"
+                autoCorrect="off"
+                autoComplete="off"
+              />
+              <p className="flex gap-2 text-small text-text-2">
+                <ShieldCheck size={18} className="mt-0.5 shrink-0 text-success" aria-hidden />
+                <span>
+                  We&apos;ll email you a code to confirm it&apos;s you.
+                  {wallet.walletId ? ` For your safety, cash-outs pause for ${wallet.holdHours} hours after a change.` : ""}
+                </span>
               </p>
-            )}
-          </div>
+            </>
+          )}
+
+          {step === "code" && pending && (
+            <>
+              <p className="text-small text-text-2">
+                Enter it to {wallet.walletId ? "switch to" : "save"} <span className="mono text-text">{short(pending.walletId)}</span>. It works for 15
+                minutes.
+              </p>
+              {!pending.reachable && (
+                <p className="flex gap-2 rounded-control bg-warning-soft p-3 text-small text-warning" role="status">
+                  <TriangleAlert size={18} className="mt-0.5 shrink-0" aria-hidden />
+                  <span>We couldn&apos;t reach that wallet just now. You can still save it; make sure it&apos;s online and connected before you cash out.</span>
+                </p>
+              )}
+              <Input
+                label="Code"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                value={code}
+                onChange={(e) => {
+                  setCode(e.target.value.replace(/\D/g, "").slice(0, 6));
+                  setError(null);
+                }}
+                error={error ?? undefined}
+                className="num tracking-[0.3em]"
+                placeholder="123456"
+              />
+              <button type="button" className="-mt-2 self-start text-caption font-medium text-accent-ink hover:underline" onClick={() => openAt("wallet")}>
+                Use a different wallet
+              </button>
+            </>
+          )}
+
+          {step === "amount" && wallet.walletId && (
+            <>
+              <p className="text-small text-text-2">
+                Sending to your Fiber wallet <span className="mono text-text">{short(wallet.walletId)}</span>.
+              </p>
+              {onHold ? (
+                <p className="flex gap-2 rounded-control bg-warning-soft p-3 text-small text-warning" role="status">
+                  <ShieldCheck size={18} className="mt-0.5 shrink-0" aria-hidden />
+                  <span>You changed your wallet recently. For your safety, cash-outs to it start {formatDateTime(wallet.activeAt!)}.</span>
+                </p>
+              ) : (
+                <>
+                  <Input
+                    label={`Amount (${ASSET})`}
+                    inputMode="decimal"
+                    value={amount}
+                    onChange={(e) => {
+                      setAmount(e.target.value.replace(/[^\d.,]/g, "").slice(0, 24));
+                      setError(null);
+                    }}
+                    error={error ?? undefined}
+                    className="num"
+                    placeholder={unitsToInput(units, decimals)}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAmount(unitsToInput(units, decimals));
+                      setError(null);
+                    }}
+                    className="-mt-2 self-start text-caption font-medium text-accent-ink hover:underline"
+                  >
+                    Use full balance
+                  </button>
+                </>
+              )}
+            </>
+          )}
+
           <div className="mt-2 flex justify-end gap-2">
-            <Button type="button" variant="secondary" disabled={sending} onClick={() => setOpen(false)}>
+            <Button type="button" variant="secondary" disabled={busy} onClick={() => setOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" loading={sending}>
-              Send to my wallet
-            </Button>
+            {!(step === "amount" && onHold) && (
+              <Button type="submit" loading={busy}>
+                {step === "wallet" ? "Email me a code" : step === "code" ? "Confirm wallet" : "Send to my wallet"}
+              </Button>
+            )}
           </div>
         </form>
       </Dialog>
-    </>
+    </div>
   );
 }
 

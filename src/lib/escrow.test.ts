@@ -119,3 +119,36 @@ describe("demo wallet link to the platform node", () => {
     expect(state.dialed).toEqual([]);
   });
 });
+
+describe("seller cash-out over keysend", () => {
+  function payingEscrow(reply: (params: Record<string, unknown>) => unknown) {
+    const calls: Record<string, unknown>[] = [];
+    const e = new FiberEscrow(config);
+    Object.assign(e, {
+      seller: {
+        sendPayment: async (params: Record<string, unknown>) => {
+          calls.push(params);
+          return reply(params);
+        },
+      },
+    });
+    return { e, calls };
+  }
+  const wallet = `02${"ab".repeat(32)}`;
+
+  it("pays the wallet by its ID, with no invoice, and returns the node's payment hash", async () => {
+    const { e, calls } = payingEscrow(() => ({ payment_hash: "0xfeed", status: "Inflight" }));
+    expect(await e.sendPayout({ walletId: wallet, amount: BigInt(500_000_000) })).toEqual({ paymentHash: "0xfeed", status: "Inflight", error: undefined });
+    expect(calls[0]).toMatchObject({ target_pubkey: wallet, amount: "0x1dcd6500", keysend: true });
+    expect(calls[0]).not.toHaveProperty("invoice");
+    expect(calls[0]).not.toHaveProperty("dry_run");
+  });
+
+  it("checks a wallet can be reached with a dry run, and treats errors as unreachable", async () => {
+    const ok = payingEscrow(() => ({ payment_hash: "0x1", status: "Created" }));
+    expect(await ok.e.canReach(wallet, BigInt(1))).toBe(true);
+    expect(ok.calls[0]).toMatchObject({ dry_run: true, keysend: true });
+    const noRoute = payingEscrow(() => Promise.reject(new Error("no path found")));
+    expect(await noRoute.e.canReach(wallet, BigInt(1))).toBe(false);
+  });
+});

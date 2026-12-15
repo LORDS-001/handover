@@ -17,6 +17,8 @@ FNN_VERSION="${FNN_VERSION:-v0.11.0-rc2}"
 APP_PORT="${APP_PORT:-3000}"
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP_USER="handover"
+# The Fiber nodes run as their own user, so a bug in the web app can't read their wallet keys.
+FIBER_USER="fiber"
 ETC=/etc/handover
 FIBER_HOME=/var/lib/fiber
 DATA_DIR=/var/lib/handover
@@ -80,8 +82,12 @@ echo "  AWS: EC2 > Security Groups > inbound rules.  Oracle: VCN > Security List
 
 say "User and folders"
 id "$APP_USER" >/dev/null 2>&1 || useradd --system --create-home --shell /usr/sbin/nologin "$APP_USER"
+id "$FIBER_USER" >/dev/null 2>&1 || useradd --system --no-create-home --home-dir "$FIBER_HOME" --shell /usr/sbin/nologin "$FIBER_USER"
 mkdir -p "$ETC" "$DATA_DIR/uploads" "$FIBER_HOME"
-chown -R "$APP_USER:$APP_USER" "$DATA_DIR" "$FIBER_HOME"
+chown -R "$APP_USER:$APP_USER" "$DATA_DIR"
+# The node program is root's; each node's folder (keys, channel data) belongs to the fiber user alone.
+chown root:root "$FIBER_HOME"
+chmod 755 "$FIBER_HOME"
 # The app user reads handover.env at build time (group-readable); fiber.env stays root-only.
 chown root:"$APP_USER" "$ETC"
 chmod 750 "$ETC"
@@ -118,9 +124,9 @@ fi
 # platform: receives the locked payments (RPC 8227, P2P 8228, public)
 # buyer:    the hosted demo wallet that pays (RPC 8237, P2P 8238, local only)
 setup_node() {
-  local name=$1 rpc_port=$2 p2p_port=$3 dir="$FIBER_HOME/$1"
+  local name=$1 rpc_port=$2 p2p_port=$3 p2p_host=$4 dir="$FIBER_HOME/$1"
   mkdir -p "$dir/ckb"
-  sed -e "s#/ip4/0.0.0.0/tcp/8228#/ip4/0.0.0.0/tcp/$p2p_port#" \
+  sed -e "s#/ip4/0.0.0.0/tcp/8228#/ip4/$p2p_host/tcp/$p2p_port#" \
       -e "s#127.0.0.1:8227#127.0.0.1:$rpc_port#" \
       "$FIBER_HOME/config.testnet.yml" > "$dir/config.yml"
   grep -q "127.0.0.1:$rpc_port" "$dir/config.yml" || die "couldn't set the RPC port in $dir/config.yml"
@@ -130,7 +136,8 @@ setup_node() {
     chmod 600 "$dir/ckb/key"
     echo "  new wallet key created for the $name node"
   fi
-  chown -R "$APP_USER:$APP_USER" "$dir"
+  chown -R "$FIBER_USER:$FIBER_USER" "$dir"
+  chmod 700 "$dir"
   cat > "/etc/systemd/system/fiber-$name.service" <<UNIT
 [Unit]
 Description=Fiber node ($name) for Handover
@@ -138,20 +145,29 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
-User=$APP_USER
+User=$FIBER_USER
 WorkingDirectory=$dir
 EnvironmentFile=$ETC/fiber.env
 Environment=RUST_LOG=info
 ExecStart=$FIBER_HOME/bin/fnn -c $dir/config.yml -d $dir
 Restart=always
 RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
 
 [Install]
 WantedBy=multi-user.target
 UNIT
 }
-setup_node platform 8227 8228
-setup_node buyer 8237 8238
+setup_node platform 8227 8228 0.0.0.0
+setup_node buyer 8237 8238 127.0.0.1
 systemctl daemon-reload
 systemctl enable --now fiber-platform fiber-buyer >/dev/null
 systemctl restart fiber-platform fiber-buyer
@@ -214,6 +230,15 @@ EnvironmentFile=$ETC/handover.env
 ExecStart=$(command -v node) $REPO_DIR/node_modules/next/dist/bin/next start -p $APP_PORT -H 127.0.0.1
 Restart=always
 RestartSec=5
+Environment=NEXT_TELEMETRY_DISABLED=1
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
 
 [Install]
 WantedBy=multi-user.target
