@@ -32,6 +32,7 @@ export default async function WalletPage() {
   const toNaira = (units: bigint) => Math.floor((Number(units) / 10 ** rusdDecimals) * nairaPerRusd);
   const balanceNaira = summary ? toNaira(summary.available) : w.balanceNaira;
   const history = live ? payouts.list(seller.id, 10) : [];
+  const destination = live ? payouts.destination(seller.id) : null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -50,11 +51,27 @@ export default async function WalletPage() {
               {summary.pending > BigInt(0) ? ` · ${formatRusd(summary.pending, rusdDecimals)} on its way to your wallet` : ""}
             </p>
           )}
+          {summary && summary.practice > BigInt(0) && (
+            <p className="num mt-1 text-small opacity-75">
+              {formatNaira(toNaira(summary.practice))} from orders paid with the demo wallet isn&apos;t included: that&apos;s Handover&apos;s test money.
+            </p>
+          )}
           <p className="mt-1 text-small opacity-75">
             Plus <span className="num font-medium">{formatNaira(w.lockedNaira)}</span> locked in orders waiting for handover.
           </p>
         </div>
-        <CashOut balance={balanceNaira} live={summary ? { available: summary.available.toString(), decimals: rusdDecimals } : undefined} />
+        <CashOut
+          balance={balanceNaira}
+          live={
+            summary && destination
+              ? {
+                  available: summary.available.toString(),
+                  decimals: rusdDecimals,
+                  wallet: { walletId: destination.walletId, activeAt: destination.activeAt, onHold: destination.onHold, holdHours: Math.round(payouts.changeHoldMs / 3_600_000) },
+                }
+              : undefined
+          }
+        />
       </section>
 
       <div className="grid gap-4 md:grid-cols-3">
@@ -65,9 +82,9 @@ export default async function WalletPage() {
 
       {live && (
         <Card>
-          <CardHeader title="Cash-outs" subtitle="Sent to your own Fiber wallet." />
+          <CardHeader title="Cash-outs" subtitle="Sent only to the Fiber wallet you confirmed by email." />
           {history.length === 0 ? (
-            <p className="py-6 text-center text-small text-text-2">No cash-outs yet. When you have a balance, tap Cash out.</p>
+            <p className="py-6 text-center text-small text-text-2">No cash-outs yet. Add your wallet, and when you have a balance, tap Cash out.</p>
           ) : (
             <ul className="flex flex-col">
               {history.map((p) => (

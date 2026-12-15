@@ -22,7 +22,10 @@ export function coreServices(): Services {
     const escrow = createEscrow(config, db);
     globalForServices.__handoverServices = {
       escrow,
-      payouts: new PayoutService(db, escrow, { currency: config.FIBER_CURRENCY, feeBps: Math.round(PLATFORM_FEE_RATE * 10_000) }),
+      payouts: new PayoutService(db, escrow, {
+        feeBps: Math.round(PLATFORM_FEE_RATE * 10_000),
+        probeAmount: BigInt(10) ** BigInt(config.RUSD_DECIMALS),
+      }),
       orders: new OrderService(db, escrow, config, Date.now, {
         reconcileSeeded: config.ESCROW_MODE === "simulated",
         notify: createOrderNotifier(config, db),

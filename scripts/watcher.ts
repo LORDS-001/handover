@@ -25,7 +25,7 @@ const orders = new OrderService(db, createEscrow({ ...config, FIBER_LOG_CALLS: "
 
 console.log(`Watching orders every ${INTERVAL_MS}ms (${config.ESCROW_MODE} payments)`);
 const escrow = createEscrow({ ...config, FIBER_LOG_CALLS: "0" }, db);
-const payouts = new PayoutService(db, escrow, { currency: config.FIBER_CURRENCY, feeBps: Math.round(PLATFORM_FEE_RATE * 10_000) });
+const payouts = new PayoutService(db, escrow, { feeBps: Math.round(PLATFORM_FEE_RATE * 10_000) });
 const stop = startWatcher(
   orders,
   INTERVAL_MS,

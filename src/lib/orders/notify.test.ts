@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseConfig } from "../config";
 import { openDatabase } from "../db";
 import { escapeHtml } from "../email";
-import { createOrderNotifier, orderNotices, type NoticeOrder } from "./notify";
+import { BUYER_EMAILS_PER_DAY, createOrderNotifier, orderNotices, type NoticeOrder } from "./notify";
 
 const order: NoticeOrder = {
   id: "HO-ABC123",
@@ -69,5 +69,25 @@ describe("order emails", () => {
     notify({ orderId: "HO-1", to: "cancelled", by: null });
     await Promise.resolve();
     expect(sent).toEqual(["tola@example.com https://handover.test/dashboard/orders/HO-1", "b@example.com https://handover.test/o/HO-1"]);
+  });
+
+  it("caps how many emails one buyer address gets in a day, but always tells the seller", async () => {
+    const db = openDatabase(":memory:");
+    db.prepare("INSERT INTO sellers (id, email, handle, shop_slug, display_name, created_at) VALUES ('SL-1','tola@example.com','tola','tola','Tola',0)").run();
+    db.prepare(
+      "INSERT INTO products (id, seller_id, title, price_naira, price_rusd, stock, created_at, updated_at) VALUES ('PR-1','SL-1','Jacket',25000,'1',1,0,0)",
+    ).run();
+    db.prepare(
+      "INSERT INTO orders (id, product_id, seller_id, buyer_contact, state, amount_naira, amount_rusd, created_at) VALUES ('HO-1', 'PR-1','SL-1','Victim@Example.com','locked',25000,'1',0)",
+    ).run();
+    const sent: string[] = [];
+    const config = parseConfig({ SMTP_HOST: "smtp.test", SMTP_USER: "u", SMTP_PASS: "p" });
+    const notify = createOrderNotifier(config, db, async (_c, n) => {
+      sent.push(n.to);
+    });
+    for (let i = 0; i < BUYER_EMAILS_PER_DAY + 3; i++) notify({ orderId: "HO-1", to: "locked", by: null });
+    await Promise.resolve();
+    expect(sent.filter((to) => to === "tola@example.com")).toHaveLength(BUYER_EMAILS_PER_DAY + 3);
+    expect(sent.filter((to) => to !== "tola@example.com")).toHaveLength(BUYER_EMAILS_PER_DAY);
   });
 });

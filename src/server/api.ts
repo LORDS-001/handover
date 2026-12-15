@@ -21,6 +21,7 @@ const STATUS: Record<OrderErrorCode, number> = {
   expired: 410,
   settling: 503,
   payment_failed: 402,
+  over_limit: 422,
 };
 
 export class ApiError extends Error {
@@ -77,12 +78,17 @@ const AUTH_STATUS: Record<AuthErrorCode, number> = {
 
 const PAYOUT_STATUS: Record<PayoutErrorCode, number> = {
   unavailable: 409,
-  invalid_request: 400,
-  wrong_network: 400,
+  invalid_wallet: 400,
+  same_wallet: 409,
+  rate_limited: 429,
+  no_code: 410,
+  wrong_code: 400,
+  no_wallet: 409,
+  on_hold: 423,
   no_amount: 400,
   too_much: 422,
-  duplicate: 409,
   failed: 502,
+  uncertain: 502,
 };
 
 const LISTING_STATUS: Record<ListingErrorCode, number> = {

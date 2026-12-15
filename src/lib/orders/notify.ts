@@ -2,6 +2,7 @@ import type { Config } from "../config";
 import type { DB } from "../db";
 import { emailConfigured, sendUpdateEmail } from "../email";
 import { formatNaira } from "../money";
+import { RateLimiter } from "../rate-limit";
 import { formatDateTime } from "../time";
 import type { OrderNotifier } from "./service";
 import type { ClosedBy, OrderState } from "./state";
@@ -26,6 +27,9 @@ export interface Notice {
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Buyer addresses are typed in at checkout and never verified, so cap what one address can receive. */
+export const BUYER_EMAILS_PER_DAY = 10;
 
 /** The emails for one state change. Plain words, no payment-network terms (design.md). */
 export function orderNotices(order: NoticeOrder, to: OrderState, by: ClosedBy | null, appUrl: string): Notice[] {
@@ -110,6 +114,7 @@ export function orderNotices(order: NoticeOrder, to: OrderState, by: ClosedBy | 
 /** Loads the order and sends its emails in the background. Never throws into the order flow. */
 export function createOrderNotifier(config: Config, db: DB, send = sendUpdateEmail): OrderNotifier {
   const appUrl = (config.APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
+  const limits = new RateLimiter(db);
   return ({ orderId, to, by }) => {
     if (to !== "locked" && to !== "completed" && to !== "expired_refunded") return;
     const row = db
@@ -122,7 +127,7 @@ export function createOrderNotifier(config: Config, db: DB, send = sendUpdateEma
       | { id: string; amount_naira: number; expires_at: number | null; buyer_contact: string | null; title: string; display_name: string; email: string }
       | undefined;
     if (!row) return;
-    const notices = orderNotices(
+    const all = orderNotices(
       {
         id: row.id,
         item: row.title,
@@ -135,6 +140,10 @@ export function createOrderNotifier(config: Config, db: DB, send = sendUpdateEma
       to,
       by,
       appUrl,
+    );
+    // The seller's own address was verified at sign-in; a buyer's could be anyone's.
+    const notices = all.filter(
+      (n) => n.to === row.email || limits.take("buyer-email", n.to.toLowerCase(), BUYER_EMAILS_PER_DAY, 86_400_000),
     );
     if (!emailConfigured(config)) {
       if (process.env.NODE_ENV !== "production") {
