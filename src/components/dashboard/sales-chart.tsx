@@ -127,6 +127,8 @@ export function SalesChart({ series }: { series: Record<RangeKey, RangeSeries> }
   const delta = metric === "amount" ? percentChange(s.total, s.previousTotal) : null;
   const empty = s.buckets.every((b) => b.released === 0 && b.locked === 0);
   const lastIndex = rows.length - 1;
+  // The two end labels sit one above the other, so they never overlap when the lines meet.
+  const releasedOnTop = (rows[lastIndex]?.released ?? 0) >= (rows[lastIndex]?.locked ?? 0);
 
   return (
     <section
@@ -280,7 +282,8 @@ export function SalesChart({ series }: { series: Record<RangeKey, RangeSeries> }
                     axisLine={false}
                     allowDecimals={false}
                     tickCount={4}
-                    tick={{ fill: "var(--text-3)", fontSize: 12 }}
+                    // With no sales the scale is made up (₦0–₦3), so leave it blank under the empty note.
+                    tick={empty ? false : { fill: "var(--text-3)", fontSize: 12 }}
                     tickFormatter={(v: number) => (metric === "amount" ? compactNaira(v) : String(v))}
                   />
                   <Tooltip
@@ -306,7 +309,7 @@ export function SalesChart({ series }: { series: Record<RangeKey, RangeSeries> }
                       dataKey="released"
                       content={(p) =>
                         p.index === lastIndex && !empty ? (
-                          <text x={Number(p.x) + 10} y={Number(p.y)} dy={4} fill="var(--text-2)" fontSize={12} fontWeight={500}>
+                          <text x={Number(p.x) + 10} y={Number(p.y)} dy={releasedOnTop ? -4 : 12} fill="var(--text-2)" fontSize={12} fontWeight={500}>
                             Released
                           </text>
                         ) : null
@@ -328,7 +331,7 @@ export function SalesChart({ series }: { series: Record<RangeKey, RangeSeries> }
                       dataKey="locked"
                       content={(p) =>
                         p.index === lastIndex && !empty ? (
-                          <text x={Number(p.x) + 10} y={Number(p.y)} dy={4} fill="var(--text-2)" fontSize={12} fontWeight={500}>
+                          <text x={Number(p.x) + 10} y={Number(p.y)} dy={releasedOnTop ? 12 : -4} fill="var(--text-2)" fontSize={12} fontWeight={500}>
                             Locked
                           </text>
                         ) : null

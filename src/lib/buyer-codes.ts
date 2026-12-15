@@ -7,7 +7,7 @@ import { preimageToCode } from "./secret";
 
 const KEY = "handover.codes";
 
-type Store = Record<string, { code: `0x${string}`; savedAt: number }>;
+type Store = Record<string, { code: `0x${string}`; savedAt: number; productId?: string; shortCode?: string }>;
 
 function read(): Store {
   try {
@@ -17,9 +17,11 @@ function read(): Store {
   }
 }
 
-export function saveCode(orderId: string, code: `0x${string}`) {
+export function saveCode(orderId: string, code: `0x${string}`, productId?: string) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ ...read(), [orderId]: { code, savedAt: Date.now() } }));
+    const store = read();
+    productId ??= store[orderId]?.productId;
+    localStorage.setItem(KEY, JSON.stringify({ ...store, [orderId]: { ...store[orderId], code, savedAt: Date.now(), productId } }));
   } catch {
     /* private mode: the recovery copy is the fallback */
   }
@@ -27,6 +29,33 @@ export function saveCode(orderId: string, code: `0x${string}`) {
 
 export function loadCode(orderId: string): `0x${string}` | null {
   return read()[orderId]?.code ?? null;
+}
+
+/** The optional short code (lib/short-code.ts), kept next to the long one. */
+export function saveShortCode(orderId: string, shortCode: string) {
+  try {
+    const store = read();
+    if (!store[orderId]) return;
+    localStorage.setItem(KEY, JSON.stringify({ ...store, [orderId]: { ...store[orderId], shortCode } }));
+  } catch {
+    /* private mode: the page still shows it until it's closed */
+  }
+}
+
+export function loadShortCode(orderId: string): string | null {
+  return read()[orderId]?.shortCode ?? null;
+}
+
+/** Long enough to cover the payment window plus the hold. */
+const RECENT_MS = 48 * 3_600_000;
+
+/** The newest order this device started for a product in the last two days, so the buyer can get back to it. */
+export function recentOrderFor(productId: string, now = Date.now()): string | null {
+  let best: { id: string; at: number } | null = null;
+  for (const [id, v] of Object.entries(read())) {
+    if (v.productId === productId && now - v.savedAt < RECENT_MS && (!best || v.savedAt > best.at)) best = { id, at: v.savedAt };
+  }
+  return best?.id ?? null;
 }
 
 /** What the seller's camera reads: version, order id, preimage. */
@@ -40,7 +69,7 @@ export function parseQrPayload(text: string): { orderId: string; code: `0x${stri
   return m ? { orderId: m[1].toUpperCase(), code: `0x${m[2].toLowerCase()}` } : null;
 }
 
-export function recoveryText(args: { orderId: string; code: `0x${string}`; item: string; seller: string; amount: string; link: string }) {
+export function recoveryText(args: { orderId: string; code: `0x${string}`; shortCode?: string | null; item: string; seller: string; amount: string; link: string }) {
   return [
     "HANDOVER — RECOVERY COPY",
     "",
@@ -51,6 +80,7 @@ export function recoveryText(args: { orderId: string; code: `0x${string}`; item:
     "",
     "Your code (show it only after you have checked the item):",
     preimageToCode(args.code),
+    ...(args.shortCode ? ["", `Short code (works the same): ${args.shortCode}`] : []),
     "",
     `Order page: ${args.link}`,
     "",

@@ -54,7 +54,7 @@ export function StatCard({
   hint?: string;
 }) {
   return (
-    <div className="flex min-w-[200px] shrink-0 snap-start items-center gap-4 rounded-stat bg-surface-2 p-5 md:shrink">
+    <div className="flex min-w-[232px] shrink-0 snap-start items-center gap-4 rounded-stat bg-surface-2 p-5 md:min-w-0 md:shrink">
       <span className="grid size-10 shrink-0 place-items-center rounded-full bg-surface text-text-2 shadow-1 dark:border dark:border-border">
         <Icon size={20} strokeWidth={1.75} aria-hidden />
       </span>
@@ -72,7 +72,7 @@ export function StatCard({
 
 export function StatCardSkeleton() {
   return (
-    <div className="flex min-w-[200px] shrink-0 items-center gap-4 rounded-stat bg-surface-2 p-5 md:shrink" aria-hidden>
+    <div className="flex min-w-[232px] shrink-0 items-center gap-4 rounded-stat bg-surface-2 p-5 md:min-w-0 md:shrink" aria-hidden>
       <span className="skeleton size-10 rounded-full" />
       <div className="flex flex-1 flex-col gap-2">
         <span className="skeleton h-3.5 w-24 rounded-full" />

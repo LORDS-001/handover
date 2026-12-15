@@ -1,6 +1,6 @@
 "use client";
 
-import { AtSign, Camera, MapPin, Store } from "lucide-react";
+import { AtSign, Camera, MapPin, Phone, Store } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { Avatar } from "@/components/ui/avatar";
@@ -15,12 +15,13 @@ export interface SettingsData {
   slug: string;
   bio: string;
   location: string;
+  phone: string;
   email: string;
   avatarUrl: string | null;
 }
 
 /** Shop profile: name, photo, about, location. */
-export function SettingsForm({ initial }: { initial: SettingsData }) {
+export function SettingsForm({ initial, host }: { initial: SettingsData; host: string }) {
   const toast = useToast();
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -29,6 +30,7 @@ export function SettingsForm({ initial }: { initial: SettingsData }) {
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [nameError, setNameError] = useState<string>();
+  const [phoneError, setPhoneError] = useState<string>();
   const set = (k: keyof SettingsData) => (e: { target: { value: string } }) => setData((d) => ({ ...d, [k]: e.target.value }));
   const dirty = JSON.stringify(data) !== JSON.stringify(saved);
 
@@ -37,12 +39,13 @@ export function SettingsForm({ initial }: { initial: SettingsData }) {
     if (data.name.trim().length < 2) return setNameError("Give your shop a name");
     setSaving(true);
     try {
-      await api("/api/shop", { name: data.name, bio: data.bio, location: data.location, avatarUrl: data.avatarUrl }, { method: "PATCH" });
+      await api("/api/shop", { name: data.name, bio: data.bio, location: data.location, avatarUrl: data.avatarUrl, phone: data.phone }, { method: "PATCH" });
       setSaved(data);
       toast("Shop details saved");
       router.refresh();
     } catch (err) {
       if (err instanceof ApiCallError && err.field === "name") setNameError(err.message);
+      else if (err instanceof ApiCallError && err.field === "phone") setPhoneError(err.message);
       else toast(errorMessage(err), "error");
     } finally {
       setSaving(false);
@@ -107,7 +110,7 @@ export function SettingsForm({ initial }: { initial: SettingsData }) {
           error={nameError}
           maxLength={60}
         />
-        <Input label="Shop link" icon={<AtSign size={17} aria-hidden />} value={data.slug} readOnly hint={`handover.ng/s/${data.slug} · changing it breaks links you've already shared`} />
+        <Input label="Shop link" icon={<AtSign size={17} aria-hidden />} value={data.slug} readOnly hint={`${host}/s/${data.slug} · changing it breaks links you've already shared`} />
         <div className="flex flex-col gap-1.5">
           <label htmlFor="bio" className="text-small font-medium">About your shop</label>
           <textarea
@@ -121,6 +124,22 @@ export function SettingsForm({ initial }: { initial: SettingsData }) {
           />
         </div>
         <Input label="Location" icon={<MapPin size={17} aria-hidden />} value={data.location} onChange={set("location")} maxLength={80} hint="Shown to buyers to plan a meetup." />
+        <Input
+          label="WhatsApp number (optional)"
+          icon={<Phone size={17} aria-hidden />}
+          value={data.phone}
+          onChange={(e) => {
+            set("phone")(e);
+            setPhoneError(undefined);
+          }}
+          error={phoneError}
+          type="tel"
+          inputMode="tel"
+          autoComplete="tel"
+          placeholder="0803 123 4567"
+          maxLength={40}
+          hint="Buyers see a WhatsApp and Call button on your shop, products and their order."
+        />
       </section>
 
       <section className="flex flex-col gap-5 rounded-card bg-surface p-5 shadow-1 sm:p-6 dark:border dark:border-border">

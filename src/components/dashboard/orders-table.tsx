@@ -172,6 +172,22 @@ export function OrdersTable({
           <p className="text-small text-text-2">
             {orders.length ? "Try a different search or filter." : "Share a product link and orders will show up here."}
           </p>
+          {!orders.length && (
+            <div className="mt-2 flex flex-wrap justify-center gap-2">
+              <Link
+                href="/dashboard/products/new"
+                className="inline-flex h-10 items-center rounded-control bg-accent px-4 text-small font-medium text-on-accent hover:bg-accent-hover"
+              >
+                Add a product
+              </Link>
+              <Link
+                href="/dashboard/share"
+                className="inline-flex h-10 items-center rounded-control border border-border px-4 text-small font-medium text-text-2 hover:bg-surface-2 hover:text-text"
+              >
+                Get share links
+              </Link>
+            </div>
+          )}
         </div>
       ) : (
         <>

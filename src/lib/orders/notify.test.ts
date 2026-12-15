@@ -21,6 +21,7 @@ describe("order emails", () => {
     expect(seller.to).toBe("tola@example.com");
     expect(seller.button.url).toBe("https://handover.test/dashboard/orders/HO-ABC123");
     expect(seller.lines.join(" ")).toMatch(/rider/);
+    expect(seller.lines.join(" ")).toContain("Buyer's contact: buyer@example.com");
     expect(buyer.to).toBe("buyer@example.com");
     expect(buyer.button.url).toBe("https://handover.test/o/HO-ABC123");
     expect(buyer.lines.join(" ")).toContain("₦25,000");
@@ -31,6 +32,11 @@ describe("order emails", () => {
     expect(orderNotices(order, "completed", "seller", url)[0].lines[0]).toMatch(/You scanned/);
     expect(orderNotices(order, "expired_refunded", "seller", url)[1].lines[0]).toMatch(/Tola couldn't complete/);
     expect(orderNotices(order, "expired_refunded", "timeout", url)[1].lines[0]).toMatch(/hold ended/);
+  });
+
+  it("doesn't promise a cash-out for demo-wallet test money", () => {
+    expect(orderNotices(order, "completed", "seller", url)[0].lines[1]).toMatch(/now in your wallet/);
+    expect(orderNotices({ ...order, testMoney: true }, "completed", "seller", url)[0].lines[1]).toMatch(/can't be cashed out/);
   });
 
   it("only emails the buyer if they left an email address", () => {

@@ -2,6 +2,7 @@
 
 import { Camera, CameraOff, CheckCircle2, Keyboard, Lock, ScanLine, ShieldAlert } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { formatDuration, useNow } from "@/components/buyer/countdown";
 import { Button } from "@/components/ui/button";
@@ -13,6 +14,7 @@ import { api, ApiCallError, errorMessage } from "@/lib/client/api";
 import { cn } from "@/lib/cn";
 import { formatNaira } from "@/lib/money";
 import { parseCode, paymentHashFor } from "@/lib/secret";
+import { parseShortCode } from "@/lib/short-code";
 
 export interface QueueOrder {
   id: string;
@@ -23,6 +25,7 @@ export interface QueueOrder {
   paymentHash: string | null;
   expiresAt: number | null;
   buyerContact: string | null;
+  testMoney?: boolean;
 }
 
 type Result =
@@ -131,6 +134,7 @@ export function Scanner({
   const [manual, setManual] = useState("");
   const lastScan = useRef<{ text: string; at: number } | null>(null);
 
+  const router = useRouter();
   const verify = useCallback(
     async (code: `0x${string}`, orderId?: string) => {
       setChecking(true);
@@ -163,9 +167,10 @@ export function Scanner({
       }
       setQueue((q) => q.filter((o) => o.id !== target.id));
       setResult({ kind: "ok", order: target });
+      router.refresh(); // the Orders badge and bell counts come from the server
       if ("vibrate" in navigator) navigator.vibrate?.(60);
     },
-    [queue],
+    [queue, router],
   );
 
   const onScan = useCallback(
@@ -185,9 +190,43 @@ export function Scanner({
 
   const { videoRef, status, start, stop } = useCamera(onScan, !result && !checking);
 
+  /** The buyer's optional 10-character code: the server opens their sealed secret with it. */
+  const verifyShort = async (short: string) => {
+    setChecking(true);
+    try {
+      const target = preselect && queue.some((o) => o.id === preselect) ? preselect : undefined;
+      const { order } = await api<{ order: { id: string } }>("/api/scan/short", { code: short, orderId: target });
+      const done = queue.find((o) => o.id === order.id);
+      setQueue((q) => q.filter((o) => o.id !== order.id));
+      // Locked after this page loaded: show it on its own order page instead.
+      if (done) setResult({ kind: "ok", order: done });
+      else router.push(`/dashboard/orders/${order.id}`);
+      router.refresh();
+    } catch (e) {
+      const message =
+        e instanceof ApiCallError && e.code === "wrong_code"
+          ? "That short code doesn't match any of your locked orders. Check it with the buyer, or scan their QR."
+          : `${errorMessage(e)} Don't hand over the item yet.`;
+      setResult({ kind: "error", message });
+    } finally {
+      setChecking(false);
+    }
+  };
+
   const submitManual = () => {
     const code = parseCode(manual);
-    if (!code) return setResult({ kind: "error", message: "That doesn't look like a code. It has 13 groups of 4 letters and numbers." });
+    const short = code ? null : parseShortCode(manual);
+    if (short) return void verifyShort(short);
+    if (!code) {
+      // Right length but it doesn't decode: almost always one mistyped character.
+      const fullLength = manual.replace(/[\s-]/g, "").length === 52;
+      return setResult({
+        kind: "error",
+        message: fullLength
+          ? "One of the characters is wrong. Check each group against the buyer's screen."
+          : "That doesn't look like a code. Type the buyer's 10-character short code, or the long one (13 groups of 4).",
+      });
+    }
     void verify(code, preselect && queue.some((o) => o.id === preselect) ? preselect : undefined);
   };
 
@@ -208,9 +247,12 @@ export function Scanner({
               <p className="text-caption font-medium uppercase tracking-[0.08em] text-success">Payment received</p>
               <p className="num mt-1 text-display font-bold">{formatNaira(result.order.amountNaira)}</p>
             </div>
-            <p className="max-w-sm text-h2 font-bold">You can hand over the item now.</p>
+            <p className="max-w-sm text-h2 font-bold">The sale is complete.</p>
             <p className="max-w-sm text-small text-text-2">
-              {result.order.item} · order <span className="mono">{result.order.id}</span>. The money is yours and shows in your wallet.
+              {result.order.item} · order <span className="mono">{result.order.id}</span>.{" "}
+              {result.order.testMoney
+                ? "It was paid with Handover's demo wallet, so it's test money: it counts toward your track record but can't be cashed out."
+                : "The money is yours and shows in your wallet."}
             </p>
             {simulated && <PreviewBadge label="Preview: payments are simulated" />}
             <div className="mt-2 flex w-full max-w-sm flex-col gap-2 sm:flex-row">
@@ -313,7 +355,7 @@ export function Scanner({
                       setManual(e.target.value);
                       if (result?.kind === "error") setResult(null);
                     }}
-                    placeholder="XXXX-XXXX-XXXX-…"
+                    placeholder="Short code or long code"
                     className="mono uppercase"
                     autoComplete="off"
                     spellCheck={false}
@@ -368,7 +410,7 @@ export function Scanner({
           </ul>
         )}
         <p className="mt-auto border-t border-border pt-3 text-caption text-text-3">
-          Demo: open a locked order&apos;s buyer page on another device (or tab) and scan, or copy its code here.
+          The buyer shows the QR on their order page. If the camera can&apos;t read it, type the code under the QR instead.
         </p>
       </aside>
     </div>

@@ -20,7 +20,7 @@ export async function TopBarActions() {
       </span>
       <Link
         href="/dashboard/orders?status=locked"
-        aria-label={awaiting ? `Notifications: ${awaiting} orders waiting for handover` : "Notifications"}
+        aria-label={awaiting ? `Notifications: ${awaiting} ${awaiting === 1 ? "order" : "orders"} waiting for handover` : "Notifications"}
         className="relative grid size-11 place-items-center rounded-full border border-border bg-surface text-text-2 transition-colors hover:text-text"
       >
         <Bell size={20} strokeWidth={1.75} aria-hidden />

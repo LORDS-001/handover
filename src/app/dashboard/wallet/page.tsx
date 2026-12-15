@@ -67,7 +67,13 @@ export default async function WalletPage() {
               ? {
                   available: summary.available.toString(),
                   decimals: rusdDecimals,
-                  wallet: { walletId: destination.walletId, activeAt: destination.activeAt, onHold: destination.onHold, holdHours: Math.round(payouts.changeHoldMs / 3_600_000) },
+                  wallet: {
+                    walletId: destination.walletId,
+                    activeAt: destination.activeAt,
+                    onHold: destination.onHold,
+                    holdHours: Math.round(payouts.changeHoldMs / 3_600_000),
+                    pendingWalletId: destination.pendingWalletId,
+                  },
                 }
               : undefined
           }

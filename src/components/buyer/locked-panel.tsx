@@ -1,18 +1,32 @@
 "use client";
 
-import { Download, KeyRound, Lock, PackageCheck, ShieldAlert } from "lucide-react";
+import { Download, KeyRound, Lock, PackageCheck, ShieldAlert, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import QRCode from "react-qr-code";
 import { Button } from "@/components/ui/button";
+import { PhoneButtons } from "@/components/ui/contact-buttons";
 import { StatusChip } from "@/components/ui/chips";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
-import { downloadText, loadCode, qrPayload, recoveryText, saveCode } from "@/lib/buyer-codes";
+import { downloadText, loadCode, loadShortCode, qrPayload, recoveryText, saveCode, saveShortCode } from "@/lib/buyer-codes";
+import { api, errorMessage } from "@/lib/client/api";
 import { formatNaira } from "@/lib/money";
 import { parseCode, paymentHashFor, preimageToCode } from "@/lib/secret";
+import { generateShortCode, sealSecret } from "@/lib/short-code";
 import { CountdownRing } from "./countdown";
+
+/** Lagos time on server and client alike, so the first render matches. */
+const DEADLINE = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Africa/Lagos",
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  hour: "numeric",
+  minute: "2-digit",
+  hour12: true,
+});
 
 export interface LockedOrder {
   id: string;
@@ -22,6 +36,8 @@ export interface LockedOrder {
   lockedAt: number;
   expiresAt: number;
   paymentHash: string | null;
+  /** The seller's WhatsApp / phone, if they shared one. */
+  sellerPhone?: string | null;
 }
 
 /**
@@ -46,10 +62,13 @@ export function LockedPanel({
   const [checked, setChecked] = useState(false);
   const [recoveryInput, setRecoveryInput] = useState("");
   const [recoveryError, setRecoveryError] = useState<string>();
+  const [shortCode, setShortCode] = useState<string | null>(null);
+  const [makingShort, setMakingShort] = useState(false);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the code lives in this browser's storage, read after mount
     setCode(loadCode(order.id) ?? fallbackCode ?? null);
+    setShortCode(loadShortCode(order.id));
     setChecked(true);
   }, [order.id, fallbackCode]);
 
@@ -65,6 +84,23 @@ export function LockedPanel({
   };
 
   const pretty = code ? preimageToCode(code) : null;
+
+  /** Optional: a 10-character code. The phone seals the secret under it; only the sealed copy is uploaded. */
+  const makeShortCode = async () => {
+    if (!code) return;
+    setMakingShort(true);
+    try {
+      const next = generateShortCode();
+      const box = await sealSecret(code, next, order.id);
+      await api(`/api/orders/${order.id}/short-code`, { box }, { method: "PUT" });
+      saveShortCode(order.id, next);
+      setShortCode(next);
+    } catch (e) {
+      toast(errorMessage(e), "error");
+    } finally {
+      setMakingShort(false);
+    }
+  };
   const saveRecovery = () => {
     if (!code) return;
     downloadText(
@@ -72,6 +108,7 @@ export function LockedPanel({
       recoveryText({
         orderId: order.id,
         code,
+        shortCode,
         item: order.item,
         seller: order.sellerName,
         amount: formatNaira(order.amountNaira),
@@ -96,6 +133,16 @@ export function LockedPanel({
       </div>
 
       <CountdownRing start={order.lockedAt} end={order.expiresAt} />
+      <p className="-mt-2 max-w-sm text-small text-text-2">
+        Meet by <span className="font-medium text-text">{DEADLINE.format(order.expiresAt)}</span>. If the handover doesn&apos;t happen by
+        then, your money comes back to you on its own.
+      </p>
+      {order.sellerPhone && (
+        <div className="flex w-full max-w-sm flex-col items-center gap-2 rounded-card border border-border p-4">
+          <p className="text-small font-medium">Arrange the handover with {order.sellerName}</p>
+          <PhoneButtons phone={order.sellerPhone} message={`Hi ${order.sellerName}, it's about my Handover order ${order.id} for "${order.item}".`} />
+        </div>
+      )}
 
       {!checked ? (
         <div className="skeleton size-64 rounded-card" aria-hidden />
@@ -106,8 +153,13 @@ export function LockedPanel({
           </div>
           <div className="w-full max-w-sm rounded-stat bg-surface-2 px-4 py-3">
             <p className="mb-1 text-caption text-text-2">Your code</p>
-            <p className="mono num break-all text-[15px] font-medium leading-7 tracking-[0.06em]" aria-label={`Code ${pretty.split("-").join(" ")}`}>
-              {pretty}
+            {/* Each group stays whole, so a line never breaks mid-group. */}
+            <p className="mono num text-[15px] font-medium leading-7 tracking-[0.06em] [word-spacing:0.35em]" aria-label={`Code ${pretty.split("-").join(" ")}`}>
+              {pretty.split("-").map((g, i) => (
+                <span key={i}>
+                  <span className="whitespace-nowrap">{g}</span>{" "}
+                </span>
+              ))}
             </p>
           </div>
           <div className="grid w-full max-w-sm grid-cols-2 gap-2">
@@ -120,6 +172,24 @@ export function LockedPanel({
             <ShieldAlert size={18} className="mt-0.5 shrink-0 text-warning" aria-hidden />
             Show this code only after you have checked the item.
           </p>
+          {shortCode ? (
+            <div className="w-full max-w-sm rounded-stat border border-border px-4 py-3">
+              <p className="mb-1 text-caption text-text-2">Short code: works the same, easier to type</p>
+              <p className="mono num text-[22px] font-bold tracking-[0.12em]">{shortCode}</p>
+              <CopyButton value={shortCode} label="Copy short code" copiedMessage="Short code copied" variant="secondary" block className="mt-2" />
+              <p className="mt-2 text-left text-caption text-text-2">
+                Works exactly like your long code, so the same rule applies: show it only after checking the item. To keep it short,
+                Handover stores a locked copy of your code that only this short code can open.
+              </p>
+            </div>
+          ) : (
+            <div className="flex w-full max-w-sm flex-col gap-1.5">
+              <Button variant="ghost" block loading={makingShort} onClick={makeShortCode} icon={<Sparkles size={17} strokeWidth={1.75} aria-hidden />}>
+                Get a shorter code (10 characters)
+              </Button>
+              <p className="text-caption text-text-2">Easier to read out or type at the handover. Your long code and QR keep working.</p>
+            </div>
+          )}
           {onRelease && (
             <div className="flex w-full max-w-sm flex-col gap-2 border-t border-border pt-5">
               <p className="text-body font-medium">Sent by rider instead?</p>

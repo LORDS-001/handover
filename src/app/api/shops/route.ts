@@ -8,6 +8,7 @@ const Body = z.object({
   category: z.string().max(20),
   location: z.string().max(80).optional(),
   ownerName: z.string().max(80).optional(),
+  phone: z.string().max(40).optional(),
 });
 
 /** Onboarding: the signed-in email opens its shop. */

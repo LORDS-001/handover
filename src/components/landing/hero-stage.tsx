@@ -13,6 +13,7 @@ import Image from "next/image";
 import { useEffect, useState, type ReactNode } from "react";
 import QRCode from "react-qr-code";
 import { cn } from "@/lib/cn";
+import { formatSpan } from "@/lib/time";
 
 export interface StageProduct {
   title: string;
@@ -414,7 +415,7 @@ export function HeroStage({
 
         <Chip className="right-[2%] top-[56%] lg:right-[3%]" delay="-1s">
           <ShieldCheck size={15} aria-hidden />
-          Auto-refund in {holdHours}h
+          Auto-refund in {formatSpan(holdHours * 3_600_000)}
         </Chip>
         <Chip className="right-[6%] top-[72%] lg:right-[7%]" delay="-3.2s">
           <Ban size={15} aria-hidden />

@@ -16,8 +16,10 @@ import { cn } from "@/lib/cn";
 import { ASSET, formatNaira, formatRusd } from "@/lib/money";
 import type { BuyerOrderView } from "@/lib/orders/buyer-view";
 import { generatePreimage, paymentHashFor } from "@/lib/secret";
+import { formatHoldLength } from "@/lib/time";
 import { LockedPanel, type LockedOrder } from "./locked-panel";
 import { OwnWalletPay } from "./own-wallet-pay";
+import { YourOrderLink } from "./your-order-link";
 
 export interface CheckoutProduct {
   id: string;
@@ -126,11 +128,13 @@ export function CheckoutFlow({
         buyerContact: contact.trim() || undefined,
         source: readRef(),
       }));
-      saveCode(id, code); // on this device before any money moves
+      saveCode(id, code, product.id); // on this device before any money moves
       const { order: committed } = await api<{ order: BuyerOrderView }>(`/api/orders/${id}/commit`, { paymentHash: hash });
       setInvoice(committed.invoiceAddress);
       setOrderId(id);
       setStep("pay");
+      // The button sat at the bottom of a long form; start the pay step at its heading.
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (e) {
       if (e instanceof ApiCallError && e.code === "out_of_stock") setSoldOut(true);
       else setError(errorMessage(e));
@@ -153,6 +157,8 @@ export function CheckoutFlow({
     });
     setStep("locked");
     window.scrollTo({ top: 0, behavior: "smooth" });
+    // Move to the order's own page, so a reload or bookmark keeps the locked view and the code.
+    router.replace(`/o/${o.id}`);
   };
 
   // Paying from their own Fiber wallet: watch the order while that panel is open.
@@ -248,6 +254,7 @@ export function CheckoutFlow({
 
       {step === "review" && (
         <section className="flex flex-col gap-5 rounded-card bg-surface p-5 shadow-1 sm:p-6 dark:border dark:border-border">
+          {!error && <YourOrderLink productId={product.id} />}
           <div>
             <h1 className="text-h1 font-bold">Pay with protection</h1>
             <p className="mt-1 text-body text-text-2">No account needed. Here&apos;s what happens to your money:</p>
@@ -256,7 +263,7 @@ export function CheckoutFlow({
             {[
               { Icon: Lock, t: "It's locked, not sent", d: `${product.seller.name} can see it's there but can't take it.` },
               { Icon: ScanLine, t: "Released when you show your code", d: "Only after you've checked the item." },
-              { Icon: RotateCcw, t: "Returned if the handover doesn't happen", d: `Automatically, within ${holdHours} hours.` },
+              { Icon: RotateCcw, t: "Returned if the handover doesn't happen", d: `You have ${formatHoldLength(holdHours)} from paying to meet. If you don't, it comes back on its own.` },
             ].map(({ Icon, t, d }) => (
               <li key={t} className="flex gap-3">
                 <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent-soft text-accent-ink">
@@ -272,7 +279,7 @@ export function CheckoutFlow({
           <Input
             label="Phone or email (optional)"
             placeholder="So the seller can reach you"
-            hint="Shared with the seller to arrange the handover. Leave an email to get updates on your order."
+            hint="The seller uses it to arrange the handover with you; a WhatsApp number works best. An email also gets you order updates."
             value={contact}
             onChange={(e) => setContact(e.target.value)}
             autoComplete="email"
