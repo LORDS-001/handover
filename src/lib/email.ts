@@ -28,7 +28,7 @@ export async function sendSignInEmail(config: Config, to: string, link: string) 
     "It works once and expires in 15 minutes.",
     "If you didn't ask for this, you can ignore this email. Nobody can sign in without the link.",
   ].join("\n");
-  const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#f3f4f7;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#0e1220">
+  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="margin:0;padding:24px;background:#f3f4f7;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#0e1220">
   <table role="presentation" width="100%" style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:16px;padding:32px">
     <tr><td>
       <p style="margin:0 0 8px;font-size:20px;font-weight:700">Sign in to Handover</p>
@@ -55,11 +55,12 @@ export async function sendUpdateEmail(
   message: { to: string; subject: string; title: string; lines: string[]; button: { label: string; url: string } },
 ) {
   const from = config.EMAIL_FROM ?? `Handover <${config.SMTP_USER}>`;
-  const text = [...message.lines, "", `${message.button.label}: ${message.button.url}`].join("\n\n");
+  // The title carries the key fact ("2.47 CKB sent to your wallet"), so the plain-text copy needs it too.
+  const text = [message.title, ...message.lines, `${message.button.label}: ${message.button.url}`].join("\n\n");
   const paragraphs = message.lines
     .map((l) => `<p style="margin:0 0 12px;font-size:15px;line-height:22px;color:#575e6b">${escapeHtml(l)}</p>`)
     .join("");
-  const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#f3f4f7;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#0e1220">
+  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="margin:0;padding:24px;background:#f3f4f7;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#0e1220">
   <table role="presentation" width="100%" style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:16px;padding:32px">
     <tr><td>
       <p style="margin:0 0 12px;font-size:20px;font-weight:700">${escapeHtml(message.title)}</p>

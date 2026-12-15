@@ -1,6 +1,6 @@
 import type { ClosedBy, OrderState } from "./state";
 
-/** The order as its buyer sees it: no contact details, no internal ids. Shared by the API and the order page. */
+/** The order as its buyer sees it: no buyer contact details, no internal ids. The seller's own phone, if they shared one, is public. Shared by the API and the order page. */
 export interface BuyerOrderView {
   id: string;
   state: OrderState;
@@ -17,10 +17,10 @@ export interface BuyerOrderView {
   /** Only while waiting for payment: the hold invoice, for buyers paying from their own Fiber wallet. */
   invoiceAddress: string | null;
   product: { id: string; title: string; category: string; imageUrl: string | null };
-  seller: { name: string; slug: string };
+  seller: { name: string; slug: string; phone: string | null };
 }
 
-export function buyerView(order: BuyerOrderView & { seller: { name: string; slug: string } }): BuyerOrderView {
+export function buyerView(order: BuyerOrderView & { seller: { name: string; slug: string; phone: string | null } }): BuyerOrderView {
   return {
     id: order.id,
     state: order.state,
@@ -36,6 +36,6 @@ export function buyerView(order: BuyerOrderView & { seller: { name: string; slug
     paymentHash: order.paymentHash,
     invoiceAddress: order.state === "awaiting_payment" ? order.invoiceAddress : null,
     product: order.product,
-    seller: { name: order.seller.name, slug: order.seller.slug },
+    seller: { name: order.seller.name, slug: order.seller.slug, phone: order.seller.phone },
   };
 }

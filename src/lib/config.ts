@@ -60,9 +60,9 @@ const schema = z.object({
   /** How long the buyer has to pay once the invoice exists. */
   PAYMENT_WINDOW_MINUTES: z.coerce.number().int().positive().default(15),
   /** How long money stays locked waiting for handover. Must be well under the TLC window. */
-  ORDER_HOLD_HOURS: z.coerce.number().positive().default(12),
+  ORDER_HOLD_HOURS: z.coerce.number().positive().default(72),
   /** Invoice final_expiry_delta. Fiber's documented range is 16h to 14 days. */
-  INVOICE_FINAL_EXPIRY_HOURS: z.coerce.number().min(16).max(336).default(24),
+  INVOICE_FINAL_EXPIRY_HOURS: z.coerce.number().min(16).max(336).default(96),
 
   CODE_ATTEMPT_LIMIT: z.coerce.number().int().positive().default(5),
   CODE_ATTEMPT_WINDOW_MINUTES: z.coerce.number().int().positive().default(10),

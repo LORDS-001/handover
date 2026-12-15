@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { BadgeCheck, CalendarDays, MapPin, Package } from "lucide-react";
 import { notFound } from "next/navigation";
 import { FollowButton } from "@/components/storefront/follow-button";
+import { PhoneButtons } from "@/components/ui/contact-buttons";
 import { ShareButton } from "@/components/storefront/share-button";
 import { formatVolume } from "@/components/storefront/track-record";
 import { Avatar } from "@/components/ui/avatar";
@@ -78,6 +79,7 @@ export default async function ShopPage({ params }: { params: Promise<{ slug: str
               Selling since {SINCE.format(seller.memberSince)}
             </span>
           </p>
+          {seller.phone && <PhoneButtons phone={seller.phone} message={`Hi ${seller.name}, I found your shop on Handover.`} className="mt-1" />}
         </div>
 
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">

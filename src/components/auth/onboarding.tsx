@@ -14,6 +14,7 @@ const toSlug = (s: string) =>
   s
     .toLowerCase()
     .normalize("NFKD")
+    .replace(/['’]/g, "")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 32);
@@ -21,13 +22,14 @@ const toSlug = (s: string) =>
 type SlugCheck = { slug: string; available: boolean; reason: string | null };
 
 /** PRD S2: create the shop in under a minute. Name, link, what you sell. */
-export function Onboarding({ ownerName }: { ownerName?: string | null }) {
+export function Onboarding({ ownerName, host }: { ownerName?: string | null; host: string }) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [slugEdited, setSlugEdited] = useState(false);
   const [category, setCategory] = useState("fashion");
   const [location, setLocation] = useState("");
+  const [phone, setPhone] = useState("");
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string>();
@@ -69,6 +71,7 @@ export function Onboarding({ ownerName }: { ownerName?: string | null }) {
         slug: effectiveSlug,
         category,
         location: location.trim() || undefined,
+        phone: phone.trim() || undefined,
         ownerName: ownerName || undefined,
       });
       setDone(true);
@@ -90,7 +93,7 @@ export function Onboarding({ ownerName }: { ownerName?: string | null }) {
         </span>
         <h1 className="text-h1 font-bold">{name.trim()} is open</h1>
         <p className="text-body text-text-2">
-          Your shop lives at <span className="mono font-medium text-text">handover.ng/s/{effectiveSlug}</span>. Add your first item
+          Your shop lives at <span className="mono font-medium text-text">{host}/s/{effectiveSlug}</span>. Add your first item
           and share the link in your DMs and status.
         </p>
         <div className="mt-2 flex w-full flex-col gap-2">
@@ -143,7 +146,7 @@ export function Onboarding({ ownerName }: { ownerName?: string | null }) {
             taken ? "border-danger" : "border-border",
           )}
         >
-          <span className="shrink-0 pl-3.5 text-text-3">handover.ng/s/</span>
+          <span className="shrink-0 pl-3.5 text-text-3">{host}/s/</span>
           <input
             id="slug"
             value={effectiveSlug}
@@ -183,6 +186,17 @@ export function Onboarding({ ownerName }: { ownerName?: string | null }) {
       </fieldset>
 
       <Input label="Where are you based? (optional)" placeholder="Yaba, Lagos" value={location} onChange={(e) => setLocation(e.target.value)} hint="Helps buyers plan a meetup." />
+
+      <Input
+        label="WhatsApp number (optional)"
+        placeholder="0803 123 4567"
+        value={phone}
+        onChange={(e) => setPhone(e.target.value)}
+        type="tel"
+        inputMode="tel"
+        autoComplete="tel"
+        hint="Buyers get a WhatsApp button to arrange the handover with you."
+      />
 
       {formError && (
         <p role="alert" className="rounded-control bg-danger-soft px-3.5 py-2.5 text-small text-danger">

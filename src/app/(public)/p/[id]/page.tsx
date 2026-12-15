@@ -2,11 +2,13 @@ import type { Metadata } from "next";
 import { BadgeCheck, ChevronRight, Lock, MapPin, RotateCcw, ScanLine, Truck } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { YourOrderLink } from "@/components/buyer/your-order-link";
 import { FollowButton } from "@/components/storefront/follow-button";
 import { ProductGallery } from "@/components/storefront/product-gallery";
 import { ShareButton } from "@/components/storefront/share-button";
 import { TrackRecord } from "@/components/storefront/track-record";
 import { Avatar } from "@/components/ui/avatar";
+import { PhoneButtons } from "@/components/ui/contact-buttons";
 import { ProductCard } from "@/components/ui/product-card";
 import { categoryLabel } from "@/lib/catalog";
 import { formatNaira, formatRusd } from "@/lib/money";
@@ -59,6 +61,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
 
           {/* The money moment: one primary action, three lines of reassurance. */}
           <div className="flex flex-col gap-4 rounded-card bg-surface p-5 shadow-1 dark:border dark:border-border">
+            <YourOrderLink productId={p.id} />
             {soldOut ? (
               <span className="inline-flex h-12 w-full items-center justify-center rounded-control bg-surface-2 text-[15px] font-medium text-text-2">
                 Sold out
@@ -88,7 +91,9 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
             </ul>
             <p className="flex items-center gap-2 border-t border-border pt-3 text-caption text-text-2">
               <Truck size={14} aria-hidden />
-              Meet in person or use a rider. Agree the details with the seller on WhatsApp.
+              {p.seller.phone
+                ? `Meet in person or use a rider. Message ${p.seller.name} on WhatsApp to arrange it.`
+                : "Meet in person or use a rider. Arrange it in the chat where you found this link, or leave your number at checkout."}
             </p>
           </div>
 
@@ -112,6 +117,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
               <FollowButton sellerId={p.seller.id} sellerName={p.seller.name} size="sm" />
             </div>
             <TrackRecord record={record} dense />
+            {p.seller.phone && <PhoneButtons phone={p.seller.phone} message={`Hi ${p.seller.name}, I'm asking about "${p.title}" on Handover.`} />}
           </div>
 
           {p.description && (

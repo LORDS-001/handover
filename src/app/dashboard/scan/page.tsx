@@ -11,6 +11,17 @@ export default async function ScanPage({ searchParams }: { searchParams: Promise
   const { db, seller, simulated } = await sellerContext();
   if (!seller) return <NoShop />;
 
+  // Paid from the demo wallet: test money, so the success screen shouldn't promise a cash-out.
+  const demoPaid = new Set(
+    (
+      db
+        .prepare(
+          `SELECT e.order_id FROM events e JOIN orders o ON o.id = e.order_id
+           WHERE e.type = 'demo_wallet_paid' AND o.seller_id = ? AND o.state = 'locked'`,
+        )
+        .all(seller.id) as { order_id: string }[]
+    ).map((r) => r.order_id),
+  );
   const queue = handoverQueue(db, seller.id).map((o) => ({
     id: o.id,
     item: o.product.title,
@@ -20,6 +31,7 @@ export default async function ScanPage({ searchParams }: { searchParams: Promise
     paymentHash: o.paymentHash,
     expiresAt: o.expiresAt,
     buyerContact: o.buyerContact,
+    testMoney: demoPaid.has(o.id),
   }));
 
   return (

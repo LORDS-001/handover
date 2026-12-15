@@ -189,7 +189,7 @@ async function holdOnce(amount, finish) {
       payment_hash: hash,
       hash_algorithm: "sha256",
       expiry: hex(900),
-      final_expiry_delta: hex(Number(process.env.INVOICE_FINAL_EXPIRY_HOURS ?? 20) * 3_600_000),
+      final_expiry_delta: hex(Number(process.env.INVOICE_FINAL_EXPIRY_HOURS ?? 96) * 3_600_000),
     },
   ]);
   console.log(`  hold invoice created`);

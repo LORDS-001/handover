@@ -3,6 +3,7 @@ import { openDatabase, type DB } from "../db";
 import type { Escrow } from "../escrow";
 import type { Hash256, InvoiceStatus } from "../fiber/types";
 import { generatePreimage, parseCode, paymentHashFor, preimageToCode } from "../secret";
+import { generateShortCode, sealSecret } from "../short-code";
 import { OrderService, DEMO_WALLET_MAX_NAIRA } from "./service";
 
 /** In-memory stand-in for the seller and buyer Fiber nodes. */
@@ -323,5 +324,41 @@ describe("notifications", () => {
     });
     const { order } = await lockedOrder();
     expect(order.state).toBe("locked");
+  });
+});
+
+describe("short code", () => {
+  it("releases with the buyer's short code, and only theirs", async () => {
+    seed(2);
+    const { order, preimage } = await lockedOrder();
+    const short = generateShortCode();
+    svc.setShortCode(order.id, await sealSecret(preimage, short, order.id));
+
+    await expect(svc.completeWithShortCode({ sellerId: "SL-1", code: generateShortCode() })).rejects.toMatchObject({ code: "wrong_code" });
+    await expect(svc.completeWithShortCode({ sellerId: "SL-2", code: short })).rejects.toMatchObject({ code: "wrong_code" });
+    expect(svc.get(order.id).state).toBe("locked");
+
+    const done = await svc.completeWithShortCode({ sellerId: "SL-1", code: short.toLowerCase().replace("-", " ") });
+    expect(done.state).toBe("completed");
+    expect(done.closed_by).toBe("seller");
+    expect(escrow.settled.get(order.payment_hash!)).toBe(preimage);
+  });
+
+  it("can't release with a sealed copy of the wrong secret", async () => {
+    seed();
+    const { order } = await lockedOrder();
+    const short = generateShortCode();
+    svc.setShortCode(order.id, await sealSecret(generatePreimage(), short, order.id));
+    await expect(svc.completeWithShortCode({ sellerId: "SL-1", code: short })).rejects.toMatchObject({ code: "wrong_code" });
+    expect(svc.get(order.id).state).toBe("locked");
+  });
+
+  it("rejects malformed boxes and closed orders", async () => {
+    seed();
+    const { order, preimage } = await lockedOrder();
+    expect(() => svc.setShortCode(order.id, { v: 1, iv: "x", ct: "y" })).toThrow();
+    await svc.complete({ orderId: order.id, code: preimage });
+    const box = await sealSecret(preimage, generateShortCode(), order.id);
+    expect(() => svc.setShortCode(order.id, box)).toThrow(/closed/);
   });
 });

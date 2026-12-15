@@ -3,6 +3,7 @@
 import { RefreshCw, Smartphone, Zap } from "lucide-react";
 import Image from "next/image";
 import { useState, type ReactNode } from "react";
+import { formatHoldLength } from "@/lib/time";
 import { PillTabs } from "./pill-tabs";
 
 /** "How it works": three steps, one panel at a time. */
@@ -49,7 +50,7 @@ export function FlowTabs({
       image: "/images/landing/step-meet.webp",
       alt: "A rider on a scooter carrying an order",
       title: "No handover, no money moves",
-      body: `If nobody scans the code within ${holdHours} hours, the payment goes back to the buyer and the item goes back in stock. Nobody has to press a button or open a dispute.`,
+      body: `If nobody scans the code within ${formatHoldLength(holdHours)}, the payment goes back to the buyer and the item goes back in stock. Nobody has to press a button or open a dispute.`,
       points: [
         "Refunds happen on their own",
         "The seller's track record counts completed handovers",

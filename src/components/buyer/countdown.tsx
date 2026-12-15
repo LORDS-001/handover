@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { cn } from "@/lib/cn";
 
 /** Re-renders every second with the current time; null until mounted (avoids hydration mismatch). */
 export function useNow(intervalMs = 1000) {
@@ -20,6 +21,8 @@ export function formatDuration(ms: number) {
   const m = Math.floor((s % 3600) / 60);
   const sec = s % 60;
   const pad = (n: number) => String(n).padStart(2, "0");
+  // Multi-day holds: "2d 23h 59m" reads better than "71:59:47".
+  if (h >= 24) return `${Math.floor(h / 24)}d ${h % 24}h ${pad(m)}m`;
   return h > 0 ? `${pad(h)}:${pad(m)}:${pad(sec)}` : `${pad(m)}:${pad(sec)}`;
 }
 
@@ -61,7 +64,7 @@ export function CountdownRing({
         />
       </svg>
       <div className="flex flex-col items-center">
-        <span className="num text-[26px] font-bold leading-8 tracking-[-0.02em]">
+        <span className={cn("num font-bold leading-8 tracking-[-0.02em]", left >= 86_400_000 ? "text-[22px]" : "text-[26px]")}>
           {now === null ? "--:--:--" : formatDuration(left)}
         </span>
         <span className="text-caption text-text-2">{left === 0 ? "hold ended" : label}</span>

@@ -54,3 +54,9 @@ export function appUrl(req: Request): string {
 export function clientKey(req: Request): string {
   return req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "local";
 }
+
+/** The site's host for showing shop links ("handover.example.com/s/…"), from APP_URL. */
+export function siteHost(): string {
+  const configured = getConfig().APP_URL;
+  return configured ? new URL(configured).host : "localhost:3000";
+}

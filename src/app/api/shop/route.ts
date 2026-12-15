@@ -7,6 +7,7 @@ const Body = z.object({
   bio: z.string().max(600).default(""),
   location: z.string().max(160).default(""),
   avatarUrl: z.string().max(200).nullable(),
+  phone: z.string().max(40).default(""),
 });
 
 /** Settings: the seller's shop profile. */

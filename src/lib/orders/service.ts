@@ -4,6 +4,7 @@ import type { Escrow } from "../escrow";
 import type { Hash256 } from "../fiber/types";
 import { newOrderId } from "../ids";
 import { isHash256, parseCode, paymentHashFor } from "../secret";
+import { isSealedCode, openSecret, parseShortCode, type SealedCode } from "../short-code";
 import { canTransition, releasesStock, type ClosedBy, type OrderState } from "./state";
 
 export const ORDER_SOURCES = ["whatsapp", "instagram", "x", "direct"] as const;
@@ -310,6 +311,45 @@ export class OrderService {
     }
     this.transition(order, "completed", { completed_at: this.now(), closed_by: by });
     return this.get(order.id);
+  }
+
+  /**
+   * The buyer opted into a short code: their phone sealed the secret under it (lib/short-code.ts)
+   * and sends only that sealed copy. Anyone with the order link could replace it, but a
+   * replacement can't release anything: only the buyer's real secret matches the payment hash.
+   */
+  setShortCode(orderId: string, box: unknown) {
+    const order = this.get(orderId);
+    if (order.state !== "awaiting_payment" && order.state !== "locked") throw new OrderError("bad_state", "This order is already closed");
+    if (!isSealedCode(box)) throw new OrderError("wrong_code", "That short code couldn't be saved. Try again.");
+    this.db.prepare("UPDATE orders SET short_code_box = ? WHERE id = ?").run(JSON.stringify(box), order.id);
+  }
+
+  /**
+   * The seller typed a short code. Try it against their locked orders that have one; the one it
+   * opens gives back the buyer's secret, which then goes through the normal check and settle.
+   */
+  async completeWithShortCode(input: { sellerId: string; code: string; orderId?: string }): Promise<OrderRow> {
+    const code = parseShortCode(input.code);
+    if (!code) throw new OrderError("wrong_code", "That isn't a short code. It has 10 letters and numbers.");
+    const rows = this.db
+      .prepare(
+        `SELECT id, short_code_box FROM orders
+         WHERE seller_id = ? AND state = 'locked' AND short_code_box IS NOT NULL ${input.orderId ? "AND id = ?" : ""}
+         ORDER BY locked_at DESC LIMIT 50`,
+      )
+      .all(...(input.orderId ? [input.sellerId, input.orderId] : [input.sellerId])) as { id: string; short_code_box: string }[];
+    for (const row of rows) {
+      let box: SealedCode;
+      try {
+        box = JSON.parse(row.short_code_box);
+      } catch {
+        continue;
+      }
+      const secret = await openSecret(box, code, row.id);
+      if (secret) return this.complete({ orderId: row.id, sellerId: input.sellerId, code: secret });
+    }
+    throw new OrderError("wrong_code", "That short code doesn't match any of your locked orders.");
   }
 
   /**

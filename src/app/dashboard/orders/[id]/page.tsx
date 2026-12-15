@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/dashboard/page-header";
 import { RefundOrder } from "@/components/dashboard/refund-order";
 import { Card, CardHeader } from "@/components/ui/cards";
 import { SourceChip, StatusChip } from "@/components/ui/chips";
+import { ContactButtons } from "@/components/ui/contact-buttons";
 import { CopyButton } from "@/components/ui/copy-button";
 import { ProductImage } from "@/components/ui/product-image";
 import { PLATFORM_FEE_RATE } from "@/lib/catalog";
@@ -167,6 +168,11 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
             {order.buyerContact ? (
               <div className="flex flex-col gap-3">
                 <p className="mono break-all text-body">{order.buyerContact}</p>
+                <ContactButtons
+                  contact={order.buyerContact}
+                  subject={`Your Handover order ${order.id}`}
+                  message={`Hi, it's about your Handover order ${order.id} for "${order.product.title}". When and where should we meet?`}
+                />
                 <CopyButton value={order.buyerContact} label="Copy contact" copiedMessage="Contact copied" variant="secondary" block />
               </div>
             ) : (

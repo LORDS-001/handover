@@ -16,7 +16,7 @@ async function OrdersBadge() {
   return (
     <>
       <CountBadge count={awaitingHandover} />
-      {awaitingHandover > 0 && <span className="sr-only">{awaitingHandover} orders waiting for handover</span>}
+      {awaitingHandover > 0 && <span className="sr-only">{awaitingHandover} {awaitingHandover === 1 ? "order" : "orders"} waiting for handover</span>}
     </>
   );
 }

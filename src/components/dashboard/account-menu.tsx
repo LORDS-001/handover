@@ -6,6 +6,10 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/cn";
+import { NAV, TABS } from "./nav";
+
+/** Pages the phone tab bar has no room for; the sidebar shows them on wider screens. */
+const MORE = NAV.flatMap((s) => s.items).filter((i) => !TABS.includes(i) && i.href !== "/dashboard/shop");
 
 /** Avatar with a chevron menu (design.md §6 Top bar). */
 export function AccountMenu({ name, shopSlug, avatarUrl }: { name: string; shopSlug: string; avatarUrl?: string | null }) {
@@ -44,15 +48,19 @@ export function AccountMenu({ name, shopSlug, avatarUrl }: { name: string; shopS
         >
           <p className="px-3 pb-1.5 pt-2 text-caption text-text-3">{name}</p>
           {[
-            { href: `/dashboard/shop`, label: "View shop page", Icon: Store, hint: `/${shopSlug}` },
-            { href: "/dashboard/settings", label: "Settings", Icon: Settings },
-          ].map(({ href, label, Icon }) => (
+            ...MORE.map((i) => ({ href: i.href, label: i.label, Icon: i.icon, phoneOnly: true })),
+            { href: `/dashboard/shop`, label: "View shop page", Icon: Store, hint: `/${shopSlug}`, phoneOnly: false },
+            { href: "/dashboard/settings", label: "Settings", Icon: Settings, phoneOnly: false },
+          ].map(({ href, label, Icon, phoneOnly }) => (
             <Link
               key={href}
               href={href}
               role="menuitem"
               onClick={() => setOpen(false)}
-              className="flex h-10 items-center gap-2.5 rounded-[10px] px-3 text-body text-text hover:bg-surface-2"
+              className={cn(
+                "flex h-10 items-center gap-2.5 rounded-[10px] px-3 text-body text-text hover:bg-surface-2",
+                phoneOnly && "md:hidden",
+              )}
             >
               <Icon size={18} strokeWidth={1.75} className="text-text-2" aria-hidden />
               {label}
