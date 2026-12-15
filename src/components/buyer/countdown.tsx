@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
+import { useI18n } from "@/lib/i18n/client";
 
 /** Re-renders every second with the current time; null until mounted (avoids hydration mismatch). */
 export function useNow(intervalMs = 1000) {
@@ -30,7 +31,7 @@ export function formatDuration(ms: number) {
 export function CountdownRing({
   start,
   end,
-  label = "left to meet",
+  label,
   size = 176,
 }: {
   start: number;
@@ -38,6 +39,7 @@ export function CountdownRing({
   label?: string;
   size?: number;
 }) {
+  const { m } = useI18n();
   const now = useNow();
   const total = Math.max(1, end - start);
   const left = now === null ? total : Math.max(0, end - now);
@@ -67,7 +69,7 @@ export function CountdownRing({
         <span className={cn("num font-bold leading-8 tracking-[-0.02em]", left >= 86_400_000 ? "text-[22px]" : "text-[26px]")}>
           {now === null ? "--:--:--" : formatDuration(left)}
         </span>
-        <span className="text-caption text-text-2">{left === 0 ? "hold ended" : label}</span>
+        <span className="text-caption text-text-2">{left === 0 ? m.locked.holdEnded : (label ?? m.locked.leftToMeet)}</span>
       </div>
     </div>
   );

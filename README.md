@@ -58,6 +58,8 @@ No account is needed to buy. If the 3 days run out, the money comes back to the 
 
 **After the handover**, the buyer gets a handover receipt page they can print or save as a PDF, and can rate the seller with one tap. Only the buyer can rate, because the rating is signed with their code, so every rating comes from a real, completed order.
 
+**In the buyer's language.** The product page, checkout, order page and receipt speak English, French, Spanish, Portuguese, Indonesian, Swahili and Nigerian Pidgin. Handover follows the phone's language, and the buyer can switch from the menu at the top of the page. Adding a language means adding one file in [`src/lib/i18n/messages`](src/lib/i18n/messages), and a test checks that no text or placeholder is missing.
+
 ## How the lock works
 
 The trick is a **hold invoice**. A normal Lightning-style invoice is created from a secret the *receiver* knows. A hold invoice is created from just the **hash** of a secret, so the receiving node can accept a payment but **cannot claim it** until someone reveals the secret.
@@ -84,7 +86,7 @@ Where to look in the code:
 
 ## For sellers
 
-Sellers sign in with an emailed link, set up a shop in about a minute, and share product links into their chats. It's free to list. Handover keeps 1% of a sale only when the buyer's code is scanned; buyers pay nothing extra, and a refund costs nobody anything. Sellers can install Handover on their phone's home screen, with shortcuts to **Scan code** and **Quick sale link**.
+Sellers sign in with an emailed link, set up a shop in about a minute, and share product links into their chats.
 
 **Quick sale link.** Agreed a price in a DM? The seller types what, how much and where to meet (the photo is optional) and gets a protected payment link to paste back into the chat. It has the same lock, code and refund as a normal listing, but it's kept off the shop page, so a price agreed with one buyer stays private.
 
@@ -107,7 +109,17 @@ Sellers also get an email when money locks, is released or is refunded. They get
 
 ## Every payment, in the open
 
-[`/proof`](https://handover.13-61-244-75.sslip.io/proof) lists every payment locked on the live server's Fiber node, with live counts of how many were released at a handover, refunded, or are still locked. Each row shows its payment ID (the SHA-256 fingerprint of the buyer's code), when it locked, how it ended, and whether it came from the demo wallet or an outside Fiber wallet. It shows no names or contact details, and quick-sale items show only as "Private sale". The home page shows the latest of these as they happen: locked, released at a handover, or refunded.
+[`/proof`](https://handover.13-61-244-75.sslip.io/proof) lists every payment locked on the live server's Fiber node, with live counts of how many were released at a handover, refunded, or are still locked. Each row shows its payment ID (the SHA-256 fingerprint of the buyer's code), when it locked, how it ended, and whether it came from the demo wallet or an outside Fiber wallet. It shows no names or contact details, and quick-sale items show only as "Private sale".
+
+The same page shows **both Fiber nodes as they are right now**: online or not, how fast they answer, their Fiber version, node ID, and each payment channel with a link to the CKB transaction that opened it. The data is also public as JSON at [`/api/status`](https://handover.13-61-244-75.sslip.io/api/status).
+
+**Check it yourself.** Anyone who paid can paste their code and the payment ID into the checker on `/proof`. It runs SHA-256 in the browser, sends nothing, and shows the same check as a terminal command:
+
+```bash
+printf '%s' <the code as 64 hex characters> | xxd -r -p | sha256sum   # prints the payment ID, without 0x
+```
+
+On the phone the buyer paid with, the receipt runs this check by itself.
 
 ## Try it in 2 minutes
 
@@ -118,7 +130,7 @@ Sellers also get an email when money locks, is released or is refunded. They get
 2. Tap **Pay with protection**, then **Continue to payment**, then **Pay ₦… with protection**. The demo wallet pays a real hold invoice on Fiber testnet.
 3. Your money is now **locked**. You'll see the countdown, the QR and the code.
 4. Scroll to **Sent by rider instead?**, tap **I've received it**, then **Yes, release it**. The hold invoice is settled and the order shows **Handover complete**.
-5. To see the seller side, tap **Try the demo shop** on the home page (no email needed). Add a product, open its link in another browser, pay for it and scan the code from **Dashboard → Scan code**. For a shop of your own, tap **Start selling** and sign in with your email.
+5. To see the seller side, tap **Start selling**, sign in with your email and list something. Buy it from another browser and scan the code from **Dashboard → Scan code**.
 
 Running a Fiber node yourself? At checkout, open **Pay from your own Fiber wallet** and pay the hold invoice directly. It locks the same way.
 
@@ -156,8 +168,7 @@ Payments run in **CKB**. RUSD is supported in the code (`NEXT_PUBLIC_PAYMENT_ASS
 | **Sign-in** | One-time emailed links (single use, 15 minutes). Links and sessions are stored only as SHA-256 hashes. Cookies are httpOnly and SameSite. |
 | **Cash-out** | Money goes only to a wallet the seller confirmed with an emailed 6-digit code. Codes are hashed and allow 5 tries; 5 codes can be sent an hour. Changing the wallet pauses cash-outs for 24 hours, and every change and cash-out is emailed. If the connection drops mid-payment, the amount stays set aside rather than risk paying twice. |
 | **Shared demo wallet** | Pays orders up to ₦200,000, 10 times an hour per connection. What it pays can't be cashed out. |
-| **Abuse limits** | 30 new orders an hour per connection, since each holds stock while unpaid. 10 order emails a day per buyer address. |
-| **Shared demo shop** | Anyone can try it without an email, so it can't cash out or change its profile, buyers' contact details are hidden, and the seeded products can't be edited. What visitors add works by link only and is archived after a day. Releasing money still needs the buyer's code. |
+| **Abuse limits** | 30 new orders an hour per connection, since each holds stock while unpaid. 10 order emails a day per buyer address. Demo sign-in is off when payments are live. |
 | **Photos** | Re-encoded on the server, which strips GPS data. Sellers can only use photos they uploaded. |
 | **Web** | Content-Security-Policy, HSTS, no framing, nosniff, and a same-origin check on every write. |
 | **Server** | The app and the Fiber nodes run as separate users under systemd sandboxing. Only ports 80, 443 and the platform node's 8228 are open; both RPC ports listen on localhost. |
@@ -173,7 +184,7 @@ npm run seed:demo                   # optional: 5 demo shops, 24 products, order
 npm run dev                         # http://localhost:3000
 ```
 
-Without SMTP settings, the sign-in page shows the link on screen in development. Set `DEMO_SIGNIN=1` to get a "Try the demo shop" button on the home, sign-up and log-in pages.
+Without SMTP settings, the sign-in page shows the link on screen in development. Set `DEMO_SIGNIN=1` to get a "Look around the demo shop" button.
 
 ```bash
 npm test            # unit tests: orders, escrow, payouts, sign-in, listings, photos
@@ -213,7 +224,7 @@ Then:
 
 The script is safe to rerun: it keeps keys, settings and data. **Back up** `/var/lib/fiber/*/ckb`, `/etc/handover` and `/var/lib/handover`.
 
-For demo listings on a live Fiber server, use `npm run seed:demo -- --catalog-only`. It adds the five labelled demo shops and their products, with no order history. To let visitors try the seller side without an email, also set `DEMO_SIGNIN=1` in `/etc/handover/handover.env` and run the script again. The shared demo shop can't cash out or change its profile, hides buyers' contact details, and keeps what visitors add off its public pages.
+For demo listings on a live Fiber server, use `npm run seed:demo -- --catalog-only`. It adds the five labelled demo shops and their products, with no order history.
 
 **Is it working?**
 
@@ -250,6 +261,11 @@ All settings are in `src/lib/config.ts` and documented in `.env.example`. The ma
 | `DATABASE_PATH`, `UPLOADS_DIR` | `./data/...` | Keep both on persistent disk |
 
 </details>
+
+## Team
+
+- [LORDS-001](https://github.com/LORDS-001)
+- [RyanJames-main](https://github.com/RyanJames-main)
 
 ## Stack
 
