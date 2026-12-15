@@ -60,48 +60,11 @@ The trick is a **hold invoice**. A normal Lightning-style invoice is created fro
 
 On Handover, the buyer's browser makes the secret. The server only ever sees its hash until the moment of release.
 
-```mermaid
-sequenceDiagram
-    autonumber
-    participant B as Buyer's phone
-    participant H as Handover server
-    participant P as Platform Fiber node
-    participant W as Buyer's wallet (Fiber)
-
-    B->>B: Make a random secret R and keep it on the phone
-    B->>H: Send only its hash, sha256(R)
-    H->>P: new_invoice with that payment_hash (a hold invoice)
-    P-->>B: Invoice to pay
-    W->>P: Pay it over a payment channel
-    Note over P: Invoice status "Received":<br/>money is locked. The node can't<br/>claim it without R.
-
-    alt The handover happens
-        B->>H: R (seller scans the buyer's QR,<br/>or the buyer taps "I've received it")
-        H->>H: Check sha256(R) matches
-        H->>P: settle_invoice(hash, R)
-        Note over P: Settled: the seller is paid
-    else No handover, or the seller refunds
-        H->>P: cancel_invoice(hash)
-        P-->>W: The held payment fails back to the buyer
-    end
-```
+<p align="center"><img src="docs/images/diagram-lock.png" alt="Sequence: the buyer's phone makes secret R and sends only sha256(R); the server creates a hold invoice on the platform Fiber node; the buyer's wallet pays it and the money is locked. If the handover happens, the server checks R and calls settle_invoice so the seller is paid. If not, it calls cancel_invoice and the payment fails back to the buyer." width="860"></p>
 
 Every order follows one small state machine. The release and refund paths both end it for good:
 
-```mermaid
-stateDiagram-v2
-    direction LR
-    [*] --> created: buyer opens checkout
-    created --> awaiting_payment: code hash sent, hold invoice made
-    awaiting_payment --> locked: invoice paid
-    awaiting_payment --> cancelled: not paid within 15 min
-    created --> cancelled
-    locked --> completed: buyer's code checks out
-    locked --> expired_refunded: seller refunds, or the 12 h hold ends
-    completed --> [*]
-    expired_refunded --> [*]
-    cancelled --> [*]
-```
+<p align="center"><img src="docs/images/diagram-states.png" alt="Order states: created, then awaiting_payment, then locked once the invoice is paid. Locked ends in completed when the buyer's code checks out, or expired_refunded when the seller refunds or the 12-hour hold ends. Unpaid orders are cancelled after 15 minutes." width="480"></p>
 
 Where to look in the code:
 
@@ -149,26 +112,9 @@ Running a Fiber node yourself? At checkout, open **Pay from your own Fiber walle
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    subgraph Phones["Browsers"]
-        BP["Buyer page<br/>makes the secret"]
-        SD["Seller dashboard<br/>and scanner"]
-    end
+<p align="center"><img src="docs/images/diagram-architecture.png" alt="Architecture: buyer and seller browsers reach Caddy (HTTPS) on one Ubuntu server, which serves the Next.js app. The app uses SQLite and talks JSON-RPC on localhost to two Fiber nodes, the platform node and the demo wallet, joined by a payment channel. The platform node has a public channel to Fiber testnet, where buyers' and sellers' own Fiber wallets connect." width="520"></p>
 
-    subgraph Server["One Ubuntu server"]
-        C["Caddy<br/>HTTPS"] --> APP["Next.js app<br/>order state machine"]
-        APP --> DB[("SQLite")]
-        APP -- "JSON-RPC (localhost)" --> PN["Fiber node:<br/>platform"]
-        APP -- "JSON-RPC (localhost)" --> DW["Fiber node:<br/>demo wallet"]
-    end
-
-    BP --> C
-    SD --> C
-    DW <-- "payment channel" --> PN
-    PN <-- "public channel" --> NET(("Fiber<br/>testnet"))
-    NET <--> OWN["Buyers' and sellers'<br/>own Fiber wallets"]
-```
+<sub>The diagrams are drawn from Mermaid sources in <a href="docs/diagrams/">docs/diagrams/</a>.</sub>
 
 - **Fiber is the only money path.** There are no card processors, bank rails or other chains.
 - **The platform node** receives every hold invoice and pays sellers out.
