@@ -18,6 +18,8 @@ export interface NoticeOrder {
   buyerContact: string | null;
   /** Paid from Handover's demo wallet: test money that counts toward the record but can't be cashed out. */
   testMoney?: boolean;
+  /** Where the seller hands the item over, if the listing has one. */
+  address?: string | null;
 }
 
 export interface Notice {
@@ -62,6 +64,7 @@ export function orderNotices(order: NoticeOrder, to: OrderState, by: ClosedBy | 
         title: "Your money is locked",
         lines: [
           `${amount} for ${order.item} is locked. ${order.sellerName} can't take it until you show your code at the handover.`,
+          ...(order.address ? [`Handover address: ${order.address}`] : []),
           "Show your code only after you've checked the item. It's on the order page, on the phone you paid with.",
           until ? `If the handover doesn't happen by ${until}, your money comes back to you.` : "If the handover doesn't happen in time, your money comes back to you.",
         ],
@@ -124,7 +127,7 @@ export function createOrderNotifier(config: Config, db: DB, send = sendUpdateEma
     if (to !== "locked" && to !== "completed" && to !== "expired_refunded") return;
     const row = db
       .prepare(
-        `SELECT o.id, o.amount_naira, o.expires_at, o.buyer_contact, p.title, s.display_name, s.email,
+        `SELECT o.id, o.amount_naira, o.expires_at, o.buyer_contact, p.title, p.handover_address, s.display_name, s.email,
                 EXISTS (SELECT 1 FROM events e WHERE e.order_id = o.id AND e.type = 'demo_wallet_paid') AS test_money
          FROM orders o JOIN products p ON p.id = o.product_id JOIN sellers s ON s.id = o.seller_id
          WHERE o.id = ? AND o.id NOT IN (SELECT order_id FROM events WHERE type = 'seeded_demo_data')`,
@@ -136,6 +139,7 @@ export function createOrderNotifier(config: Config, db: DB, send = sendUpdateEma
           expires_at: number | null;
           buyer_contact: string | null;
           title: string;
+          handover_address: string | null;
           display_name: string;
           email: string;
           test_money: number;
@@ -152,6 +156,7 @@ export function createOrderNotifier(config: Config, db: DB, send = sendUpdateEma
         sellerEmail: row.email,
         buyerContact: row.buyer_contact,
         testMoney: row.test_money === 1,
+        address: row.handover_address,
       },
       to,
       by,

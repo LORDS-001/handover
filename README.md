@@ -52,7 +52,7 @@ Handover takes nobody's word for it. The buyer pays, but the money is **locked i
 |---|---|---|---|
 | The seller shares a product link in their chat. | The buyer's phone makes a secret code. The buyer pays from the demo wallet or their own Fiber wallet. | The money is locked. The buyer gets a QR code and a 3-day countdown. | The seller scans the code at the meetup. For a rider delivery, the buyer taps **"I've received it"**. The money is released. |
 
-No account is needed to buy. If the 3 days run out, the money comes back to the buyer on its own. Buyers and sellers can reach each other with one tap: the seller's WhatsApp number (if they add one) shows on their shop, products and the buyer's order, and the buyer's contact shows on the seller's order page.
+No account is needed to buy. If the 3 days run out, the money comes back to the buyer on its own. Every listing has a handover address, where the buyer collects the item or meets the seller. Buyers see it on the product page before paying, and again on their order with an "Open in Maps" link. Buyers and sellers can reach each other with one tap: the seller's WhatsApp number (if they add one) shows on their shop, products and the buyer's order, and the buyer's contact shows on the seller's order page.
 
 ## How the lock works
 

@@ -3,6 +3,7 @@
 import { Download, KeyRound, Lock, PackageCheck, ShieldAlert, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import QRCode from "react-qr-code";
+import { AddressLine } from "@/components/ui/address-line";
 import { Button } from "@/components/ui/button";
 import { PhoneButtons } from "@/components/ui/contact-buttons";
 import { StatusChip } from "@/components/ui/chips";
@@ -38,6 +39,8 @@ export interface LockedOrder {
   paymentHash: string | null;
   /** The seller's WhatsApp / phone, if they shared one. */
   sellerPhone?: string | null;
+  /** Where the seller hands the item over. */
+  address?: string | null;
 }
 
 /**
@@ -137,10 +140,13 @@ export function LockedPanel({
         Meet by <span className="font-medium text-text">{DEADLINE.format(order.expiresAt)}</span>. If the handover doesn&apos;t happen by
         then, your money comes back to you on its own.
       </p>
-      {order.sellerPhone && (
-        <div className="flex w-full max-w-sm flex-col items-center gap-2 rounded-card border border-border p-4">
+      {(order.sellerPhone || order.address) && (
+        <div className="flex w-full max-w-sm flex-col items-center gap-3 rounded-card border border-border p-4">
           <p className="text-small font-medium">Arrange the handover with {order.sellerName}</p>
-          <PhoneButtons phone={order.sellerPhone} message={`Hi ${order.sellerName}, it's about my Handover order ${order.id} for "${order.item}".`} />
+          {order.address && <AddressLine address={order.address} className="self-stretch text-left" />}
+          {order.sellerPhone && (
+            <PhoneButtons phone={order.sellerPhone} message={`Hi ${order.sellerName}, it's about my Handover order ${order.id} for "${order.item}".`} />
+          )}
         </div>
       )}
 

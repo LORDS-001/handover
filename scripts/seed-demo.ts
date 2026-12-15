@@ -235,9 +235,9 @@ async function main() {
         const id = `PR-DEMO${sIndex + 1}${String(i + 1).padStart(3, "0")}`;
         const created = start - 10 * DAY + i * DAY;
         db.prepare(
-          `INSERT INTO products (id, seller_id, title, description, price_naira, price_rusd, stock, status, created_at, updated_at, category)
-           VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)`,
-        ).run(id, s.id, p.title, p.description, p.price, rusd(p.price), p.stock, created, created, s.category);
+          `INSERT INTO products (id, seller_id, title, description, price_naira, price_rusd, stock, status, created_at, updated_at, category, handover_address)
+           VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?)`,
+        ).run(id, s.id, p.title, p.description, p.price, rusd(p.price), p.stock, created, created, s.category, s.location);
         db.prepare("INSERT INTO product_images (id, product_id, url, position) VALUES (?, ?, ?, 0)").run(
           `IM-${id.slice(3)}`,
           id,

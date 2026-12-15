@@ -7,6 +7,7 @@ import { FollowButton } from "@/components/storefront/follow-button";
 import { ProductGallery } from "@/components/storefront/product-gallery";
 import { ShareButton } from "@/components/storefront/share-button";
 import { TrackRecord } from "@/components/storefront/track-record";
+import { AddressLine } from "@/components/ui/address-line";
 import { Avatar } from "@/components/ui/avatar";
 import { PhoneButtons } from "@/components/ui/contact-buttons";
 import { ProductCard } from "@/components/ui/product-card";
@@ -57,6 +58,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
             <p className={soldOut ? "text-small font-medium text-danger" : "text-small text-text-2"}>
               {soldOut ? "Sold out" : p.stock <= 3 ? `Only ${p.stock} left` : `${p.stock} in stock`}
             </p>
+            {p.address && <AddressLine address={p.address} />}
           </div>
 
           {/* The money moment: one primary action, three lines of reassurance. */}

@@ -8,4 +8,5 @@ export const ListingBody = z.object({
   stock: z.number().int(),
   status: z.enum(["draft", "active"]),
   images: z.array(z.string().max(200)).max(8),
+  address: z.string().max(300).default(""),
 });
