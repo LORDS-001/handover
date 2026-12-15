@@ -28,7 +28,7 @@ beforeEach(() => {
 });
 
 const png = () => sharp({ create: { width: 3000, height: 2000, channels: 3, background: "#c33" } }).png().toBuffer();
-const base: ListingInput = { title: "Denim jacket", description: "Size M", category: "fashion", priceNaira: 16000, stock: 2, status: "active", images: [] };
+const base: ListingInput = { title: "Denim jacket", description: "Size M", category: "fashion", priceNaira: 16000, stock: 2, status: "active", images: [], address: "Shop 4, Yaba Market, Lagos" };
 const code = (fn: () => unknown) => {
   try {
     fn();
@@ -97,6 +97,17 @@ describe("ListingService", () => {
     expect(code(() => svc.create("SL-A", { ...draft, priceNaira: 50 }))).toBe("invalid_listing");
     expect(code(() => svc.create("SL-A", { ...draft, stock: -1 }))).toBe("invalid_listing");
     expect(code(() => svc.create("SL-A", { ...draft, category: "cars" }))).toBe("invalid_listing");
+  });
+
+  it("needs a handover address to publish, and keeps it tidy", async () => {
+    const { url } = await store.save("SL-A", "product", await png());
+    expect(code(() => svc.create("SL-A", { ...base, images: [url], address: "  " }))).toBe("invalid_listing");
+    expect(code(() => svc.create("SL-A", { ...base, images: [url], address: "x".repeat(161) }))).toBe("invalid_listing");
+    const draft = svc.create("SL-A", { ...base, status: "draft", images: [url], address: "" });
+    expect(db.prepare("SELECT handover_address FROM products WHERE id = ?").get(draft)).toEqual({ handover_address: null });
+    expect(code(() => svc.update("SL-A", draft, { ...base, images: [url], address: "" }))).toBe("invalid_listing");
+    svc.update("SL-A", draft, { ...base, images: [url], address: " Shop 4,   Yaba Market,\nLagos " });
+    expect(db.prepare("SELECT handover_address FROM products WHERE id = ?").get(draft)).toEqual({ handover_address: "Shop 4, Yaba Market, Lagos" });
   });
 
   it("updates the shop profile with the seller's own photo", async () => {

@@ -20,6 +20,8 @@ export interface ProductListRow {
   imageUrl: string | null;
   unitsSold: number;
   lockedNow: number;
+  /** Listed before handover addresses were required. */
+  needsAddress?: number | boolean;
 }
 
 const FILTERS = [
@@ -126,6 +128,11 @@ export function ProductsList({ products }: { products: ProductListRow[] }) {
                     </span>
                   )}
                 </p>
+                {Boolean(p.needsAddress) && (
+                  <Link href={`/dashboard/products/${p.id}/edit`} className="mt-1 text-caption font-medium text-warning hover:underline">
+                    Add a handover address
+                  </Link>
+                )}
                 <div className="mt-auto flex flex-wrap gap-1 pt-2">
                   <Link
                     href={`/dashboard/products/${p.id}/edit`}
