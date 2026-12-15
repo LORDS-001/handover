@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, CircleSlash, Clock, Loader2, Lock, RotateCcw, ShoppingBag } from "lucide-react";
+import { CheckCircle2, CircleSlash, Clock, Loader2, Lock, ReceiptText, RotateCcw, ShoppingBag } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -12,10 +12,11 @@ import { api, errorMessage } from "@/lib/client/api";
 import { formatNaira } from "@/lib/money";
 import type { BuyerOrderView } from "@/lib/orders/buyer-view";
 import type { OrderState } from "@/lib/orders/state";
-import { formatDateTime, formatSpan } from "@/lib/time";
+import { formatDateTime, formatElapsed } from "@/lib/time";
 import { formatDuration, useNow } from "./countdown";
 import { LockedPanel } from "./locked-panel";
 import { OwnWalletPay } from "./own-wallet-pay";
+import { RateSeller } from "./rate-seller";
 
 export type BuyerOrderData = BuyerOrderView;
 
@@ -239,7 +240,10 @@ export function BuyerOrder({
               paymentHash: order.paymentHash,
               sellerPhone: s.phone,
               address: order.product.address,
+              reportable: order.reportable,
+              report: order.report,
             }}
+            onReported={setOrder}
             onRelease={async (code) => {
               setOrder((await api<{ order: BuyerOrderData }>(`/api/orders/${order.id}/release`, { code })).order);
             }}
@@ -257,6 +261,14 @@ export function BuyerOrder({
           title="Handover complete"
           actions={
             <>
+              <RateSeller order={order} fallbackCode={fallbackCode} onRated={setOrder} />
+              <Link
+                href={`/o/${order.id}/receipt`}
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-control border border-border bg-surface-2 px-4 font-medium hover:bg-border/60"
+              >
+                <ReceiptText size={18} aria-hidden />
+                View receipt
+              </Link>
               <Link
                 href={`/p/${order.product.id}`}
                 className="inline-flex h-12 items-center justify-center gap-2 rounded-control bg-accent px-5 font-medium text-on-accent hover:bg-accent-hover"
@@ -279,7 +291,7 @@ export function BuyerOrder({
             {order.completedAt ? <> on {formatDateTime(order.completedAt)}</> : null}.
           </p>
           {order.lockedAt && order.completedAt && (
-            <p className="mt-2 text-small">Your money was protected for {formatSpan(order.completedAt - order.lockedAt)}.</p>
+            <p className="mt-2 text-small">Your money was protected for {formatElapsed(order.completedAt - order.lockedAt)}.</p>
           )}
         </Outcome>
       );

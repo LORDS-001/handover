@@ -99,6 +99,12 @@ describe("ListingService", () => {
     expect(code(() => svc.create("SL-A", { ...draft, category: "cars" }))).toBe("invalid_listing");
   });
 
+  it("publishes a quick sale link without a photo, kept off the shop", () => {
+    const id = svc.create("SL-A", { ...base, images: [], unlisted: true });
+    expect(db.prepare("SELECT status, unlisted FROM products WHERE id = ?").get(id)).toEqual({ status: "active", unlisted: 1 });
+    expect(code(() => svc.update("SL-A", id, { ...base, images: [], unlisted: false }))).toBe("invalid_listing");
+  });
+
   it("needs a handover address to publish, and keeps it tidy", async () => {
     const { url } = await store.save("SL-A", "product", await png());
     expect(code(() => svc.create("SL-A", { ...base, images: [url], address: "  " }))).toBe("invalid_listing");

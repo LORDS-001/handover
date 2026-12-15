@@ -1,4 +1,4 @@
-import { Check, Circle, ExternalLink, MapPin, ScanLine } from "lucide-react";
+import { Check, Circle, ExternalLink, Flag, MapPin, ReceiptText, ScanLine } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CountdownRing } from "@/components/buyer/countdown";
@@ -8,6 +8,8 @@ import { Card, CardHeader } from "@/components/ui/cards";
 import { SourceChip, StatusChip } from "@/components/ui/chips";
 import { ContactButtons } from "@/components/ui/contact-buttons";
 import { CopyButton } from "@/components/ui/copy-button";
+import { Stars } from "@/components/storefront/ratings";
+import { REPORT_LABEL } from "@/lib/orders/feedback";
 import { ProductImage } from "@/components/ui/product-image";
 import { PLATFORM_FEE_RATE } from "@/lib/catalog";
 import { cn } from "@/lib/cn";
@@ -107,6 +109,37 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
             </div>
           </Card>
 
+          {order.report && (
+            <div className="flex flex-col gap-1.5 rounded-card border border-warning/40 bg-warning-soft p-4 text-small" role="status">
+              <p className="flex items-center gap-2 text-body font-medium">
+                <Flag size={17} className="text-warning" aria-hidden />
+                The buyer reported a problem
+              </p>
+              <p>
+                {REPORT_LABEL[order.report.reason]}
+                {order.report.note ? `: "${order.report.note}"` : "."}
+              </p>
+              <p className="text-text-2">
+                {order.state === "locked"
+                  ? "The money stays locked. Talk to the buyer and put it right. If you can't, refund them below: reports that end in a release or your refund don't count against your record."
+                  : order.state === "completed" || order.closedBy === "seller"
+                    ? "Resolved: it doesn't count against your record."
+                    : "The hold ran out with this report open, so it shows on your record."}
+              </p>
+            </div>
+          )}
+
+          {order.rating && (
+            <Card>
+              <CardHeader title="Buyer's rating" />
+              <div className="flex flex-col gap-1.5">
+                <Stars value={order.rating.stars} size={18} />
+                {order.rating.comment && <p className="text-body">&ldquo;{order.rating.comment}&rdquo;</p>}
+                <p className="text-caption text-text-2">Shown on your shop as a verified buyer.</p>
+              </div>
+            </Card>
+          )}
+
           <Card>
             <CardHeader title="Timeline" />
             <ol className="flex flex-col">
@@ -193,6 +226,15 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
               Open as buyer
               <ExternalLink size={14} aria-hidden />
             </Link>
+            {order.state === "completed" && (
+              <Link
+                href={`/o/${order.id}/receipt`}
+                className="mt-2 flex w-fit items-center gap-1.5 text-small font-medium text-accent-ink hover:underline"
+              >
+                <ReceiptText size={14} aria-hidden />
+                Receipt
+              </Link>
+            )}
           </Card>
         </div>
       </div>

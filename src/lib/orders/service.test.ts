@@ -4,6 +4,7 @@ import type { Escrow } from "../escrow";
 import type { Hash256, InvoiceStatus } from "../fiber/types";
 import { generatePreimage, parseCode, paymentHashFor, preimageToCode } from "../secret";
 import { generateShortCode, sealSecret } from "../short-code";
+import { buyerKeyFor, buyerKeyHash } from "./feedback";
 import { OrderService, DEMO_WALLET_MAX_NAIRA } from "./service";
 
 /** In-memory stand-in for the seller and buyer Fiber nodes. */
@@ -360,5 +361,55 @@ describe("short code", () => {
     await svc.complete({ orderId: order.id, code: preimage });
     const box = await sealSecret(preimage, generateShortCode(), order.id);
     expect(() => svc.setShortCode(order.id, box)).toThrow(/closed/);
+  });
+});
+
+describe("buyer feedback", () => {
+  async function lockedWithKey() {
+    const preimage = generatePreimage();
+    const key = await buyerKeyFor(preimage);
+    const order = svc.start({ productId: "PR-1" });
+    await svc.commit(order.id, await paymentHashFor(preimage), await buyerKeyHash(key));
+    return { order: await svc.payFromDemoWallet(order.id), preimage, key };
+  }
+
+  it("lets the buyer report a problem with the key from their code, once, and tells the seller", async () => {
+    const told: string[] = [];
+    svc = new OrderService(db, escrow, policy, () => clock, { reconcileSeeded: true, notify: (e) => told.push(`${e.to}:${e.by}`) });
+    seed();
+    const { order, preimage, key } = await lockedWithKey();
+    expect(key).not.toBe(preimage);
+
+    await expect(svc.report({ orderId: order.id, key: await buyerKeyFor(generatePreimage()), reason: "not_received" })).rejects.toMatchObject({
+      code: "forbidden",
+    });
+    await expect(svc.report({ orderId: order.id, key, reason: "stolen" })).rejects.toMatchObject({ code: "bad_state" });
+    await svc.report({ orderId: order.id, key, reason: "not_as_described", note: "  Wrong   colour  " });
+    expect(db.prepare("SELECT reason, note FROM order_reports WHERE order_id = ?").get(order.id)).toEqual({ reason: "not_as_described", note: "Wrong colour" });
+    expect(told).toContain("reported:buyer");
+    await expect(svc.report({ orderId: order.id, key, reason: "other" })).rejects.toMatchObject({ code: "bad_state" });
+    // The money stays locked: a report decides nothing.
+    expect(svc.get(order.id).state).toBe("locked");
+  });
+
+  it("can't report on orders from before reports existed, or once the money has moved", async () => {
+    seed(2);
+    const { order: old } = await lockedOrder();
+    await expect(svc.report({ orderId: old.id, key: await buyerKeyFor(generatePreimage()), reason: "other" })).rejects.toThrow(/before problem reports/);
+    const { order, preimage, key } = await lockedWithKey();
+    await svc.complete({ orderId: order.id, code: preimage });
+    await expect(svc.report({ orderId: order.id, key, reason: "other" })).rejects.toMatchObject({ code: "bad_state" });
+  });
+
+  it("lets only the buyer rate, after the handover, and change their rating", async () => {
+    seed();
+    const { order, preimage } = await lockedWithKey();
+    await expect(svc.rate({ orderId: order.id, code: preimage, stars: 5 })).rejects.toMatchObject({ code: "bad_state" });
+    await svc.complete({ orderId: order.id, sellerId: "SL-1", code: preimage });
+    await expect(svc.rate({ orderId: order.id, code: generatePreimage(), stars: 5 })).rejects.toMatchObject({ code: "wrong_code" });
+    await expect(svc.rate({ orderId: order.id, code: preimage, stars: 6 })).rejects.toMatchObject({ code: "bad_state" });
+    await svc.rate({ orderId: order.id, code: preimageToCode(preimage), stars: 4 });
+    await svc.rate({ orderId: order.id, code: preimage, stars: 5, comment: " Fast and honest " });
+    expect(db.prepare("SELECT seller_id, stars, comment FROM ratings").all()).toEqual([{ seller_id: "SL-1", stars: 5, comment: "Fast and honest" }]);
   });
 });

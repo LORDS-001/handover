@@ -25,6 +25,7 @@ export interface EditableProduct {
   images: string[];
   lockedNow: number;
   address: string;
+  unlisted: boolean;
 }
 
 const MAX_PHOTOS = 4;
@@ -66,6 +67,7 @@ export function ProductEditor({
   const [price, setPrice] = useState(initial ? String(initial.priceNaira) : "");
   const [stock, setStock] = useState(initial ? String(initial.stock) : "1");
   const [address, setAddress] = useState(initial ? initial.address : defaultAddress);
+  const [listed, setListed] = useState(!initial?.unlisted);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState<"draft" | "active" | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -111,7 +113,7 @@ export function ProductEditor({
     if (priceNaira < 100) next.price = "Set a price of at least ₦100";
     if (!Number.isInteger(Number(stock)) || Number(stock) < 0) next.stock = "Stock must be 0 or more";
     if (status === "active" && address.trim().length < 5) next.address = "Add where the buyer collects it, like a street, area and city";
-    if (status === "active" && photos.length === 0) next.photos = "Add at least one photo before publishing";
+    if (status === "active" && photos.length === 0 && listed) next.photos = "Add at least one photo before publishing";
     if (uploading) next.photos = "Wait for the photos to finish uploading";
     setErrors(next);
     if (Object.keys(next).length) {
@@ -133,6 +135,7 @@ export function ProductEditor({
       status,
       images: photos.map((p) => p.url!),
       address: address.trim(),
+      unlisted: !listed,
     };
     try {
       if (initial) await api(`/api/products/${initial.id}`, body, { method: "PATCH" });
@@ -318,6 +321,21 @@ export function ProductEditor({
             autoComplete="street-address"
             hint="Where the buyer collects it or meets you. Buyers see it before they pay, so a shop or public place is safest."
           />
+          <label className="flex items-start gap-3 text-small">
+            <input
+              type="checkbox"
+              checked={listed}
+              onChange={(e) => {
+                setListed(e.target.checked);
+                clearError("photos");
+              }}
+              className="mt-0.5 size-4 accent-[var(--accent-ink)]"
+            />
+            <span>
+              <span className="block font-medium">Show on my shop page and in Discover</span>
+              <span className="block text-text-2">Untick for a one-off sale: only people with the link can buy it, and a photo is optional.</span>
+            </span>
+          </label>
         </section>
       </div>
 
