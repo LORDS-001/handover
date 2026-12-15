@@ -56,7 +56,7 @@ No account is needed to buy. If the 3 days run out, the money comes back to the 
 
 **If something goes wrong, nobody else decides.** While the money is locked, the buyer can tap *Report a problem*. The seller gets an email with the reason, and the money stays locked. It ends one of the usual ways: the buyer releases it, the seller refunds, or the hold runs out and the buyer gets it back. Reports that end in a release or the seller's refund don't count against the seller. Reports still open when the hold runs out show on their public record. The buyer proves it's them with a key derived from their code, so no account is needed and the code itself is never sent.
 
-**After the handover**, the buyer gets a receipt page they can print or save as a PDF, and can rate the seller with one tap. Only the buyer can rate, because the rating is signed with their code, so every rating comes from a real, completed order.
+**After the handover**, the buyer gets a handover receipt page they can print or save as a PDF, and can rate the seller with one tap. Only the buyer can rate, because the rating is signed with their code, so every rating comes from a real, completed order.
 
 ## How the lock works
 
