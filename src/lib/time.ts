@@ -5,6 +5,17 @@ const DATE_TIME = fmt({ day: "numeric", month: "short", hour: "numeric", minute:
 const DATE = fmt({ day: "numeric", month: "short", year: "numeric" });
 
 export const formatDateTime = (ms: number) => DATE_TIME.format(ms);
+
+const localized = new Map<string, Intl.DateTimeFormat>();
+/** formatDateTime in another language: pass an Intl tag (INTL_TAG in lib/i18n/locales). Still Lagos time. */
+export function formatDateTimeIn(tag: string, ms: number) {
+  let f = localized.get(tag);
+  if (!f) {
+    f = new Intl.DateTimeFormat(tag, { timeZone: "Africa/Lagos", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+    localized.set(tag, f);
+  }
+  return f.format(ms);
+}
 export const formatDate = (ms: number) => DATE.format(ms);
 
 /** Like formatSpan, but says "under a minute" instead of "0m". */

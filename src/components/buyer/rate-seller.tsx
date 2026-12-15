@@ -7,6 +7,8 @@ import { useToast } from "@/components/ui/toast";
 import { loadCode } from "@/lib/buyer-codes";
 import { api, errorMessage } from "@/lib/client/api";
 import { cn } from "@/lib/cn";
+import { useI18n } from "@/lib/i18n/client";
+import { fmt } from "@/lib/i18n/locales";
 import type { BuyerOrderView } from "@/lib/orders/buyer-view";
 import { MAX_RATING_COMMENT } from "@/lib/orders/feedback";
 
@@ -23,6 +25,7 @@ export function RateSeller({
   fallbackCode?: `0x${string}` | null;
   onRated: (order: BuyerOrderView) => void;
 }) {
+  const { m } = useI18n();
   const toast = useToast();
   const [code, setCode] = useState<string | null>(null);
   const [checked, setChecked] = useState(false);
@@ -40,7 +43,7 @@ export function RateSeller({
 
   if (!checked) return null;
   if (!code) {
-    return stars ? <p className="text-small text-text-2">You rated {order.seller.name} {stars} out of 5.</p> : null;
+    return stars ? <p className="text-small text-text-2">{fmt(m.rating.youRatedStars, { seller: order.seller.name, stars })}</p> : null;
   }
 
   const save = async (next: number, text?: string) => {
@@ -54,7 +57,7 @@ export function RateSeller({
       onRated(updated);
       if (text !== undefined) {
         setCommentSaved(true);
-        toast("Thanks for the review");
+        toast(m.rating.thanks);
       }
     } catch (e) {
       toast(errorMessage(e), "error");
@@ -66,15 +69,15 @@ export function RateSeller({
   const shown = hover || stars;
   return (
     <div className="flex w-full flex-col items-center gap-2 rounded-card border border-border p-4">
-      <p className="text-small font-medium">{stars ? `You rated ${order.seller.name}` : `How was ${order.seller.name}?`}</p>
-      <div className="flex gap-1" onMouseLeave={() => setHover(0)} role="radiogroup" aria-label={`Rate ${order.seller.name}`}>
+      <p className="text-small font-medium">{fmt(stars ? m.rating.youRated : m.rating.howWas, { seller: order.seller.name })}</p>
+      <div className="flex gap-1" onMouseLeave={() => setHover(0)} role="radiogroup" aria-label={fmt(m.rating.rateSeller, { seller: order.seller.name })}>
         {[1, 2, 3, 4, 5].map((n) => (
           <button
             key={n}
             type="button"
             role="radio"
             aria-checked={stars === n}
-            aria-label={`${n} star${n === 1 ? "" : "s"}`}
+            aria-label={n === 1 ? m.rating.oneStar : fmt(m.rating.stars, { n })}
             disabled={saving}
             onMouseEnter={() => setHover(n)}
             onClick={() => save(n, commentSaved ? comment : undefined)}
@@ -87,7 +90,7 @@ export function RateSeller({
       {stars > 0 && (
         <div className="flex w-full flex-col gap-2">
           <p className="text-caption text-text-2">
-            Shown on the seller&apos;s shop page as a verified buyer, with no name or contact details.
+            {m.rating.shownOnShop}
           </p>
           <textarea
             rows={2}
@@ -97,13 +100,13 @@ export function RateSeller({
               setComment(e.target.value);
               setCommentSaved(false);
             }}
-            aria-label="Add a comment (optional)"
-            placeholder="Add a comment (optional)"
+            aria-label={m.rating.addComment}
+            placeholder={m.rating.addComment}
             className="rounded-control border border-border bg-surface-2 px-3.5 py-2.5 text-small outline-none placeholder:text-text-3 focus:border-accent-ink focus:ring-2 focus:ring-accent/40"
           />
           {!commentSaved && comment.trim() && (
             <Button variant="secondary" loading={saving} onClick={() => save(stars, comment)}>
-              Save comment
+              {m.rating.saveComment}
             </Button>
           )}
         </div>

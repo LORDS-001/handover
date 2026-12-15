@@ -1,5 +1,6 @@
 import { Repeat, ShieldCheck, Timer, Wallet } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { en, type Messages } from "@/lib/i18n/messages/en";
 import { RatingSummary } from "./ratings";
 import type { TrackRecord as TrackRecordData } from "@/server/queries";
 
@@ -8,17 +9,28 @@ const compact = new Intl.NumberFormat("en-NG", { notation: "compact", maximumFra
 export const formatVolume = (naira: number) => `₦${compact.format(naira)}`;
 
 /** Seller track-record row (design.md §7 product page; PRD S6 reputation). */
-export function TrackRecord({ record, className, dense }: { record: TrackRecordData; className?: string; dense?: boolean }) {
+export function TrackRecord({
+  record,
+  className,
+  dense,
+  m = en,
+}: {
+  record: TrackRecordData;
+  className?: string;
+  dense?: boolean;
+  m?: Messages;
+}) {
+  const t = m.storefront;
   const items = [
-    { Icon: ShieldCheck, value: record.completedOrders.toLocaleString("en-NG"), label: "completed orders" },
-    { Icon: Repeat, value: record.repeatBuyers.toLocaleString("en-NG"), label: "repeat buyers" },
+    { Icon: ShieldCheck, value: record.completedOrders.toLocaleString("en-NG"), label: t.completedOrders },
+    { Icon: Repeat, value: record.repeatBuyers.toLocaleString("en-NG"), label: t.repeatBuyers },
     {
       Icon: Timer,
       value:
-        record.completionRate === null ? "New" : `${Math.round(record.completionRate * 100)}%`,
-      label: record.completionRate === null ? "no sales yet" : "handed over",
+        record.completionRate === null ? t.newSeller : `${Math.round(record.completionRate * 100)}%`,
+      label: record.completionRate === null ? t.noSalesYet : t.handedOver,
     },
-    ...(dense ? [] : [{ Icon: Wallet, value: formatVolume(record.volumeNaira), label: "sold safely" }]),
+    ...(dense ? [] : [{ Icon: Wallet, value: formatVolume(record.volumeNaira), label: t.soldSafely }]),
   ];
   return (
     <div className={cn("flex flex-col gap-2", className)}>
@@ -33,7 +45,7 @@ export function TrackRecord({ record, className, dense }: { record: TrackRecordD
           </div>
         ))}
       </dl>
-      <RatingSummary record={record} />
+      <RatingSummary record={record} m={m} />
     </div>
   );
 }
