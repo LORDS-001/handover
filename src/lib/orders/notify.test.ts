@@ -21,6 +21,7 @@ describe("order emails", () => {
     expect(seller.to).toBe("tola@example.com");
     expect(seller.button.url).toBe("https://handover.test/dashboard/orders/HO-ABC123");
     expect(seller.lines.join(" ")).toMatch(/rider/);
+    expect(seller.lines.join(" ")).toContain("Buyer's contact: buyer@example.com");
     expect(buyer.to).toBe("buyer@example.com");
     expect(buyer.button.url).toBe("https://handover.test/o/HO-ABC123");
     expect(buyer.lines.join(" ")).toContain("₦25,000");

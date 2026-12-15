@@ -8,6 +8,12 @@ export const formatDateTime = (ms: number) => DATE_TIME.format(ms);
 export const formatDate = (ms: number) => DATE.format(ms);
 
 /** "3h 20m", "2d 4h", "45m" — for elapsed or remaining spans. */
+/** A hold length in words: "3 days", "1 day", "12 hours". */
+export function formatHoldLength(hours: number) {
+  if (hours >= 24 && hours % 24 === 0) return hours === 24 ? "1 day" : `${hours / 24} days`;
+  return hours === 1 ? "1 hour" : `${hours} hours`;
+}
+
 export function formatSpan(ms: number) {
   const m = Math.max(0, Math.round(ms / 60_000));
   if (m < 60) return `${m}m`;

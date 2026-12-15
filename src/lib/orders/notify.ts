@@ -51,6 +51,7 @@ export function orderNotices(order: NoticeOrder, to: OrderState, by: ClosedBy | 
         "The buyer has paid. The money is locked: you can see it, but you get it only when the item is handed over.",
         "Meeting in person? Scan the buyer's code when you meet. Sending it by rider? The buyer releases the money when it arrives.",
         until ? `If it isn't handed over by ${until}, the money goes back to the buyer.` : "If it isn't handed over in time, the money goes back to the buyer.",
+        ...(order.buyerContact ? [`Buyer's contact: ${order.buyerContact.trim()}`] : []),
       ],
       button: { label: "Open the order", url: sellerUrl },
     });
@@ -60,7 +61,7 @@ export function orderNotices(order: NoticeOrder, to: OrderState, by: ClosedBy | 
         subject: `Your money is locked: ${order.item}`,
         title: "Your money is locked",
         lines: [
-          `${amount} for ${order.item} is locked. ${order.sellerName} can't take it until you hand over your code.`,
+          `${amount} for ${order.item} is locked. ${order.sellerName} can't take it until you show your code at the handover.`,
           "Show your code only after you've checked the item. It's on the order page, on the phone you paid with.",
           until ? `If the handover doesn't happen by ${until}, your money comes back to you.` : "If the handover doesn't happen in time, your money comes back to you.",
         ],

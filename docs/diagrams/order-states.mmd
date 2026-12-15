@@ -5,7 +5,7 @@ stateDiagram-v2
     awaiting_payment --> cancelled: not paid within 15 min
     created --> cancelled
     locked --> completed: buyer's code checks out
-    locked --> expired_refunded: seller refunds, or the 12 h hold ends
+    locked --> expired_refunded: seller refunds, or the 3-day hold ends
     completed --> [*]
     expired_refunded --> [*]
     cancelled --> [*]

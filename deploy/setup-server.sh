@@ -192,8 +192,8 @@ FIBER_BUYER_RPC_URL=http://127.0.0.1:8237
 FIBER_CURRENCY=Fibt
 # Demo rate: naira per CKB (not the market price; keeps test orders small).
 NAIRA_PER_RUSD=1600
-ORDER_HOLD_HOURS=12
-INVOICE_FINAL_EXPIRY_HOURS=20
+ORDER_HOLD_HOURS=72
+INVOICE_FINAL_EXPIRY_HOURS=96
 
 # Sign-in emails (see .env.example for Gmail / Resend / Brevo)
 SMTP_HOST=
@@ -208,6 +208,11 @@ ENV
   chmod 640 "$ETC/handover.env"
   chgrp "$APP_USER" "$ETC/handover.env"
   echo "  wrote $ETC/handover.env (add your SMTP details there)"
+fi
+# Older installs used a 12-hour hold. Move the untouched old defaults to 3 days; custom values are left alone.
+if grep -qx 'ORDER_HOLD_HOURS=12' "$ETC/handover.env" && grep -qx 'INVOICE_FINAL_EXPIRY_HOURS=20' "$ETC/handover.env"; then
+  sed -i 's/^ORDER_HOLD_HOURS=12$/ORDER_HOLD_HOURS=72/; s/^INVOICE_FINAL_EXPIRY_HOURS=20$/INVOICE_FINAL_EXPIRY_HOURS=96/' "$ETC/handover.env"
+  echo "  hold is now 3 days (ORDER_HOLD_HOURS=72, INVOICE_FINAL_EXPIRY_HOURS=96)"
 fi
 DOMAIN="$(sed -n 's#^APP_URL=https\?://##p' "$ETC/handover.env" | head -1)"
 

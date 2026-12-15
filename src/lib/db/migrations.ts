@@ -192,4 +192,10 @@ export const migrations: string[] = [
   );
   ALTER TABLE payouts ADD COLUMN destination TEXT;
   `,
+  /* 9: contact details and the optional short code. A seller's phone (WhatsApp) is shown to buyers
+        if they add one. short_code_box is the buyer's secret sealed under their short code
+        (see lib/short-code.ts); only the buyer's phone can make it. */ `
+  ALTER TABLE sellers ADD COLUMN phone TEXT;
+  ALTER TABLE orders ADD COLUMN short_code_box TEXT;
+  `,
 ];

@@ -2,6 +2,7 @@ import { CATEGORIES } from "./catalog";
 import type { DB } from "./db";
 import { newProductId, shortId } from "./ids";
 import { nairaToRusdUnits } from "./money";
+import { normalisePhone } from "./phone";
 
 /*
  * PRD S3 and S2 (settings): sellers manage their listings and shop profile.
@@ -39,6 +40,8 @@ export interface ProfileInput {
   bio: string;
   location: string;
   avatarUrl: string | null;
+  /** WhatsApp / phone for buyers. Empty clears it. */
+  phone?: string;
 }
 
 export class ListingService {
@@ -136,13 +139,15 @@ export class ListingService {
     if (name.length < 2 || name.length > 60) throw new ListingError("invalid_profile", "Give your shop a name of 2 to 60 characters", "name");
     const bio = raw.bio.trim().slice(0, 280) || null;
     const location = raw.location.trim().slice(0, 80) || null;
+    const phone = raw.phone?.trim() ? normalisePhone(raw.phone) : null;
+    if (raw.phone?.trim() && !phone) throw new ListingError("invalid_profile", "Enter a phone number like 0803 123 4567", "phone");
     const current = this.db.prepare("SELECT avatar_url FROM sellers WHERE id = ?").get(sellerId) as { avatar_url: string | null } | undefined;
     if (!current) throw new ListingError("not_found", "Shop not found");
     if (raw.avatarUrl && raw.avatarUrl !== current.avatar_url && !this.ownsUpload(raw.avatarUrl, sellerId)) {
       throw new ListingError("invalid_photo", "That photo couldn't be used. Upload it again.", "avatar");
     }
     this.db
-      .prepare("UPDATE sellers SET display_name = ?, bio = ?, location = ?, avatar_url = ? WHERE id = ?")
-      .run(name, bio, location, raw.avatarUrl || null, sellerId);
+      .prepare("UPDATE sellers SET display_name = ?, bio = ?, location = ?, avatar_url = ?, phone = ? WHERE id = ?")
+      .run(name, bio, location, raw.avatarUrl || null, phone, sellerId);
   }
 }

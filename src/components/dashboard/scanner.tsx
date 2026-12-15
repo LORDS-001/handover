@@ -14,6 +14,7 @@ import { api, ApiCallError, errorMessage } from "@/lib/client/api";
 import { cn } from "@/lib/cn";
 import { formatNaira } from "@/lib/money";
 import { parseCode, paymentHashFor } from "@/lib/secret";
+import { parseShortCode } from "@/lib/short-code";
 
 export interface QueueOrder {
   id: string;
@@ -189,8 +190,33 @@ export function Scanner({
 
   const { videoRef, status, start, stop } = useCamera(onScan, !result && !checking);
 
+  /** The buyer's optional 10-character code: the server opens their sealed secret with it. */
+  const verifyShort = async (short: string) => {
+    setChecking(true);
+    try {
+      const target = preselect && queue.some((o) => o.id === preselect) ? preselect : undefined;
+      const { order } = await api<{ order: { id: string } }>("/api/scan/short", { code: short, orderId: target });
+      const done = queue.find((o) => o.id === order.id);
+      setQueue((q) => q.filter((o) => o.id !== order.id));
+      // Locked after this page loaded: show it on its own order page instead.
+      if (done) setResult({ kind: "ok", order: done });
+      else router.push(`/dashboard/orders/${order.id}`);
+      router.refresh();
+    } catch (e) {
+      const message =
+        e instanceof ApiCallError && e.code === "wrong_code"
+          ? "That short code doesn't match any of your locked orders. Check it with the buyer, or scan their QR."
+          : `${errorMessage(e)} Don't hand over the item yet.`;
+      setResult({ kind: "error", message });
+    } finally {
+      setChecking(false);
+    }
+  };
+
   const submitManual = () => {
     const code = parseCode(manual);
+    const short = code ? null : parseShortCode(manual);
+    if (short) return void verifyShort(short);
     if (!code) {
       // Right length but it doesn't decode: almost always one mistyped character.
       const fullLength = manual.replace(/[\s-]/g, "").length === 52;
@@ -198,7 +224,7 @@ export function Scanner({
         kind: "error",
         message: fullLength
           ? "One of the characters is wrong. Check each group against the buyer's screen."
-          : "That doesn't look like a code. It has 13 groups of 4 letters and numbers.",
+          : "That doesn't look like a code. Type the buyer's 10-character short code, or the long one (13 groups of 4).",
       });
     }
     void verify(code, preselect && queue.some((o) => o.id === preselect) ? preselect : undefined);
@@ -329,7 +355,7 @@ export function Scanner({
                       setManual(e.target.value);
                       if (result?.kind === "error") setResult(null);
                     }}
-                    placeholder="XXXX-XXXX-XXXX-…"
+                    placeholder="Short code or long code"
                     className="mono uppercase"
                     autoComplete="off"
                     spellCheck={false}

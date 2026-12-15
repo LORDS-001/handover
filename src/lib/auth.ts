@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { CATEGORIES, type CategoryId } from "./catalog";
 import type { DB } from "./db";
 import { newSellerId } from "./ids";
+import { normalisePhone } from "./phone";
 
 /*
  * PRD S1: sellers sign in with a one-time emailed link. No passwords.
@@ -167,6 +168,8 @@ export class AuthService {
     category: string;
     location?: string;
     ownerName?: string;
+    /** WhatsApp / phone number buyers can reach the shop on. Optional. */
+    phone?: string;
   }): SessionSeller {
     const email = normaliseEmail(input.email);
     if (this.sellerByEmail(email)) throw new AuthError("has_shop", "You already have a shop");
@@ -175,13 +178,15 @@ export class AuthService {
     const problem = slugProblem(input.slug);
     if (problem) throw new AuthError("invalid_slug", problem);
     if (!CATEGORIES.some((c) => c.id === input.category)) throw new AuthError("invalid_shop", "Pick what you sell");
+    const phone = input.phone?.trim() ? normalisePhone(input.phone) : null;
+    if (input.phone?.trim() && !phone) throw new AuthError("invalid_shop", "Enter a phone number like 0803 123 4567");
 
     const id = newSellerId();
     try {
       this.db
         .prepare(
-          `INSERT INTO sellers (id, email, handle, shop_slug, display_name, bio, created_at, location, owner_name, category)
-           VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)`,
+          `INSERT INTO sellers (id, email, handle, shop_slug, display_name, bio, created_at, location, owner_name, category, phone)
+           VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?)`,
         )
         .run(
           id,
@@ -193,6 +198,7 @@ export class AuthService {
           input.location?.trim().slice(0, 80) || null,
           input.ownerName?.trim().slice(0, 80) || null,
           input.category as CategoryId,
+          phone,
         );
     } catch (e) {
       if (e instanceof Error && /UNIQUE/.test(e.message)) {
