@@ -13,6 +13,8 @@ export interface SellerSummary {
   verified: boolean;
   location: string | null;
   avatarUrl: string | null;
+  /** WhatsApp / phone in international digits, if the seller added one. */
+  phone: string | null;
 }
 
 export interface SellerProfile extends SellerSummary {
@@ -94,6 +96,7 @@ type SellerRow = {
   verified: number;
   location: string | null;
   avatar_url: string | null;
+  phone: string | null;
   bio: string | null;
   cover_url: string | null;
   created_at: number;
@@ -106,6 +109,7 @@ const toSummary = (r: SellerRow): SellerSummary => ({
   verified: r.verified === 1,
   location: r.location,
   avatarUrl: r.avatar_url,
+  phone: r.phone ?? null,
 });
 
 const FIRST_IMAGE = "(SELECT url FROM product_images i WHERE i.product_id = p.id ORDER BY position LIMIT 1)";
@@ -126,7 +130,7 @@ type ProductRow = {
 const PRODUCT_SELECT = `
   SELECT p.id, p.title, p.price_naira, p.price_rusd, p.stock, p.category, p.created_at,
          ${FIRST_IMAGE} AS image_url,
-         s.id AS seller_id, s.display_name, s.shop_slug, s.verified, s.location, s.avatar_url,
+         s.id AS seller_id, s.display_name, s.shop_slug, s.verified, s.location, s.avatar_url, s.phone,
          ${COMPLETED_BY_SELLER} AS seller_completed
   FROM products p JOIN sellers s ON s.id = p.seller_id`;
 
@@ -243,7 +247,7 @@ export function productById(db: DB, id: string) {
 const ORDER_SELECT = `
   SELECT o.*, p.title AS product_title, p.category AS product_category,
          (SELECT url FROM product_images i WHERE i.product_id = p.id ORDER BY position LIMIT 1) AS product_image,
-         s.display_name, s.shop_slug, s.verified, s.location, s.avatar_url
+         s.display_name, s.shop_slug, s.verified, s.location, s.avatar_url, s.phone
   FROM orders o JOIN products p ON p.id = o.product_id JOIN sellers s ON s.id = o.seller_id`;
 
 type OrderRowJoined = {

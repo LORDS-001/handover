@@ -4,6 +4,7 @@ import { CheckCircle2, CircleSlash, Clock, Loader2, Lock, RotateCcw, ShoppingBag
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { PhoneButtons } from "@/components/ui/contact-buttons";
 import { StatusChip } from "@/components/ui/chips";
 import { PreviewBadge } from "@/components/ui/preview-badge";
 import { ProductImage } from "@/components/ui/product-image";
@@ -236,6 +237,7 @@ export function BuyerOrder({
               lockedAt: order.lockedAt ?? order.createdAt,
               expiresAt: order.expiresAt ?? (order.lockedAt ?? order.createdAt) + HOLD_MS,
               paymentHash: order.paymentHash,
+              sellerPhone: s.phone,
             }}
             onRelease={async (code) => {
               setOrder((await api<{ order: BuyerOrderData }>(`/api/orders/${order.id}/release`, { code })).order);
@@ -321,8 +323,15 @@ export function BuyerOrder({
       </div>
       {body}
       <ItemRow order={order} />
+      {s.phone && order.state === "awaiting_payment" && (
+        <div className="flex flex-col items-center gap-2 rounded-card border border-border p-4 text-center">
+          <p className="text-small font-medium">Arrange the handover with {s.name}</p>
+          <PhoneButtons phone={s.phone} message={`Hi ${s.name}, it's about my Handover order ${order.id} for "${order.product.title}".`} />
+        </div>
+      )}
       <p className="text-center text-caption text-text-3">
-        Placed {formatDateTime(order.createdAt)} · Questions about the item? Ask {s.name} in the chat where you found it.
+        Placed {formatDateTime(order.createdAt)} ·{" "}
+        {s.phone ? `Questions about the item? Message ${s.name} on WhatsApp.` : `Questions about the item? Ask ${s.name} in the chat where you found it.`}
       </p>
     </div>
   );

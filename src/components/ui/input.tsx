@@ -35,7 +35,7 @@ export function Input({ label, hint, error, icon, className, id, ...rest }: Inpu
             "h-11 w-full rounded-control border bg-surface-2 px-3.5 text-body text-text placeholder:text-text-3",
             "transition-[border-color,box-shadow] duration-150 ease-calm outline-none",
             "focus:border-accent-ink focus:ring-2 focus:ring-accent/40",
-            error ? "border-danger" : "border-border",
+            error ? "border-danger focus:border-danger focus:ring-danger/30" : "border-border",
             icon ? "pl-10" : undefined,
             className,
           )}

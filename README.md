@@ -42,7 +42,7 @@ Handover takes nobody's word for it. The buyer pays, but the money is **locked i
 | Where the money waits | Already with the seller | In the company's account | **Locked in a Fiber payment channel** |
 | When the seller gets paid | Before delivery | When the company says so | **When the buyer's code is checked** |
 | If the seller never delivers | Buyer chases the seller | Buyer opens a dispute | **Automatic refund when the hold ends** |
-| Can the middleman take it? | n/a | Yes | **No: the server never has the code** |
+| Can the middleman take it? | n/a | Yes | **No: the server never has the code in the clear** |
 
 ## How it works for a buyer
 
@@ -50,9 +50,9 @@ Handover takes nobody's word for it. The buyer pays, but the money is **locked i
 
 | 1. Find it | 2. Pay with protection | 3. Money locked | 4. Handover |
 |---|---|---|---|
-| The seller shares a product link in their chat. | The buyer's phone makes a secret code. The buyer pays from the demo wallet or their own Fiber wallet. | The money is locked. The buyer gets a QR code and a 12-hour countdown. | The seller scans the code at the meetup. For a rider delivery, the buyer taps **"I've received it"**. The money is released. |
+| The seller shares a product link in their chat. | The buyer's phone makes a secret code. The buyer pays from the demo wallet or their own Fiber wallet. | The money is locked. The buyer gets a QR code and a 3-day countdown. | The seller scans the code at the meetup. For a rider delivery, the buyer taps **"I've received it"**. The money is released. |
 
-No account is needed to buy. If the 12 hours run out, the money comes back to the buyer on its own.
+No account is needed to buy. If the 3 days run out, the money comes back to the buyer on its own. Buyers and sellers can reach each other with one tap: the seller's WhatsApp number (if they add one) shows on their shop, products and the buyer's order, and the buyer's contact shows on the seller's order page.
 
 ## How the lock works
 
@@ -64,7 +64,7 @@ On Handover, the buyer's browser makes the secret. The server only ever sees its
 
 Every order follows one small state machine. The release and refund paths both end it for good:
 
-<p align="center"><img src="docs/images/diagram-states.png" alt="Order states: created, then awaiting_payment, then locked once the invoice is paid. Locked ends in completed when the buyer's code checks out, or expired_refunded when the seller refunds or the 12-hour hold ends. Unpaid orders are cancelled after 15 minutes." width="480"></p>
+<p align="center"><img src="docs/images/diagram-states.png" alt="Order states: created, then awaiting_payment, then locked once the invoice is paid. Locked ends in completed when the buyer's code checks out, or expired_refunded when the seller refunds or the 3-day hold ends. Unpaid orders are cancelled after 15 minutes." width="480"></p>
 
 Where to look in the code:
 
@@ -74,6 +74,7 @@ Where to look in the code:
 | [`src/lib/escrow.ts`](src/lib/escrow.ts) | The Fiber calls: hold invoices, settle, cancel, keysend payouts |
 | [`src/lib/fiber/`](src/lib/fiber/) | A typed JSON-RPC client for the Fiber node (`fnn`) |
 | [`src/lib/secret.ts`](src/lib/secret.ts) | The buyer's secret, its hash, and the 13-group typed code |
+| [`src/lib/short-code.ts`](src/lib/short-code.ts) | The optional 10-character code: the secret sealed under it in the buyer's browser |
 | [`src/lib/orders/watcher.ts`](src/lib/orders/watcher.ts) | Refunds holds that ran out, and finishes payouts |
 
 ## For sellers
@@ -87,7 +88,7 @@ Sellers sign in with an emailed link, set up a shop in about a minute, and share
 <table>
 <tr>
 <td width="50%"><img src="docs/images/seller-order.png" alt="Order page with timeline, countdown, Scan buyer's code and Refund now"><br><b>Every order, step by step.</b> A timeline, the time left to hand over, a scan button, and <i>Refund now</i> if they can't deliver.</td>
-<td width="50%"><img src="docs/images/seller-scan.png" alt="Scanner with camera view and orders waiting for handover"><br><b>Scan to get paid.</b> The camera reads the buyer's QR, or the seller types the code. The money is released the moment it matches.</td>
+<td width="50%"><img src="docs/images/seller-scan.png" alt="Scanner with camera view and orders waiting for handover"><br><b>Scan to get paid.</b> The camera reads the buyer's QR, or the seller types the code (the long one, or the buyer's optional 10-character short code). The money is released the moment it matches.</td>
 </tr>
 <tr>
 <td width="50%"><img src="docs/images/cashout.png" alt="Cash out dialog sending CKB to the seller's confirmed Fiber wallet"><br><b>Cash out to their own Fiber wallet.</b> The platform node pays it directly (keysend). The wallet is confirmed once with a code emailed to the seller.</td>
@@ -139,6 +140,7 @@ Payments run in **CKB**. RUSD is supported in the code (`NEXT_PUBLIC_PAYMENT_ASS
 | Area | What protects it |
 |---|---|
 | **The buyer's code** | Made in the buyer's browser. The server sees only its hash until release, and wrong guesses are limited per order. |
+| **Optional short code** | A buyer can ask for a 10-character code that's easier to type. Their browser seals the secret under it (PBKDF2 + AES-GCM, bound to the order) and uploads only that sealed copy; the server opens it when the seller types the short code. The trade-off, shown to the buyer: Handover then holds a sealed copy that 50 random bits protect. Wrong short codes are limited to 10 per seller per 10 minutes, and a replaced copy can't release anything because the secret must still match the payment hash. |
 | **Sign-in** | One-time emailed links (single use, 15 minutes). Links and sessions are stored only as SHA-256 hashes. Cookies are httpOnly and SameSite. |
 | **Cash-out** | Money goes only to a wallet the seller confirmed with an emailed 6-digit code. Codes are hashed and allow 5 tries; 5 codes can be sent an hour. Changing the wallet pauses cash-outs for 24 hours, and every change and cash-out is emailed. If the connection drops mid-payment, the amount stays set aside rather than risk paying twice. |
 | **Shared demo wallet** | Pays orders up to ₦200,000, 10 times an hour per connection. What it pays can't be cashed out. |
@@ -228,8 +230,8 @@ All settings are in `src/lib/config.ts` and documented in `.env.example`. The ma
 | `ESCROW_MODE` | `simulated` | `fiber` for real hold invoices |
 | `NEXT_PUBLIC_PAYMENT_ASSET` | `CKB` | Read at build time |
 | `FIBER_SELLER_RPC_URL` / `FIBER_BUYER_RPC_URL` | `127.0.0.1:8227` / `:8237` | Platform and demo-wallet nodes |
-| `ORDER_HOLD_HOURS` | `12` | How long money stays locked waiting for the handover |
-| `INVOICE_FINAL_EXPIRY_HOURS` | `24` (server: `20`) | Must exceed the hold by 2h or more, so the refund happens before the payment lock itself runs out |
+| `ORDER_HOLD_HOURS` | `72` | How long money stays locked waiting for the handover (3 days) |
+| `INVOICE_FINAL_EXPIRY_HOURS` | `96` | Must exceed the hold by 2h or more, so the refund happens before the payment lock itself runs out. Fiber allows up to 14 days |
 | `APP_URL` | none | Public address; sign-in links use it. Required in production |
 | `SMTP_*`, `EMAIL_FROM` | none | Any SMTP provider |
 | `DATABASE_PATH`, `UPLOADS_DIR` | `./data/...` | Keep both on persistent disk |

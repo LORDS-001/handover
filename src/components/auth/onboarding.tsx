@@ -29,6 +29,7 @@ export function Onboarding({ ownerName, host }: { ownerName?: string | null; hos
   const [slugEdited, setSlugEdited] = useState(false);
   const [category, setCategory] = useState("fashion");
   const [location, setLocation] = useState("");
+  const [phone, setPhone] = useState("");
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string>();
@@ -70,6 +71,7 @@ export function Onboarding({ ownerName, host }: { ownerName?: string | null; hos
         slug: effectiveSlug,
         category,
         location: location.trim() || undefined,
+        phone: phone.trim() || undefined,
         ownerName: ownerName || undefined,
       });
       setDone(true);
@@ -184,6 +186,17 @@ export function Onboarding({ ownerName, host }: { ownerName?: string | null; hos
       </fieldset>
 
       <Input label="Where are you based? (optional)" placeholder="Yaba, Lagos" value={location} onChange={(e) => setLocation(e.target.value)} hint="Helps buyers plan a meetup." />
+
+      <Input
+        label="WhatsApp number (optional)"
+        placeholder="0803 123 4567"
+        value={phone}
+        onChange={(e) => setPhone(e.target.value)}
+        type="tel"
+        inputMode="tel"
+        autoComplete="tel"
+        hint="Buyers get a WhatsApp button to arrange the handover with you."
+      />
 
       {formError && (
         <p role="alert" className="rounded-control bg-danger-soft px-3.5 py-2.5 text-small text-danger">
