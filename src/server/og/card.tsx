@@ -15,7 +15,7 @@ export const OG_SIZE = { width: 1200, height: 630 };
 
 const FONT_DIR = path.join(process.cwd(), "src/server/og");
 let fonts: { name: string; data: Buffer; weight: 400 | 700; style: "normal" }[] | undefined;
-function loadFonts() {
+export function loadFonts() {
   fonts ??= [
     { name: "Noto Sans", data: fs.readFileSync(path.join(FONT_DIR, "NotoSans-Regular.ttf")), weight: 400, style: "normal" },
     { name: "Noto Sans", data: fs.readFileSync(path.join(FONT_DIR, "NotoSans-Bold.ttf")), weight: 700, style: "normal" },
@@ -45,9 +45,9 @@ export async function photoDataUrl(url: string | null | undefined, size: { width
   }
 }
 
-const C = { bg: "#F3F4F7", ink: "#0E1220", text2: "#575E6B", accent: "#3CC68A", gold: "#E6B35A", success: "#126B44", line: "#E3E5EA" };
+export const C = { bg: "#F3F4F7", ink: "#0E1220", text2: "#575E6B", accent: "#3CC68A", gold: "#E6B35A", success: "#126B44", line: "#E3E5EA" };
 
-function Mark({ size }: { size: number }) {
+export function Mark({ size }: { size: number }) {
   return (
     <svg width={(size * 38) / 44} height={size} viewBox="29 26 38 44">
       <path d="M29 31a5 5 0 0 1 10 0v5a15 15 0 0 0 0 24v5a5 5 0 0 1-10 0Z" fill={C.ink} />

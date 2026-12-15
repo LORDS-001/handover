@@ -22,6 +22,8 @@ export interface ProductListRow {
   lockedNow: number;
   /** Listed before handover addresses were required. */
   needsAddress?: number | boolean;
+  /** A quick sale link, kept off the shop page. */
+  unlisted?: number | boolean;
 }
 
 const FILTERS = [
@@ -34,6 +36,7 @@ const FILTERS = [
 function StatusTag({ p }: { p: ProductListRow }) {
   if (p.status === "draft") return <Chip className="bg-surface-2 text-text-2">Draft</Chip>;
   if (p.stock === 0) return <Chip className="bg-warning-soft text-warning">Sold out</Chip>;
+  if (p.unlisted) return <Chip className="bg-accent-soft text-accent-ink">Quick link</Chip>;
   return <Chip className="bg-success-soft text-success">Live</Chip>;
 }
 

@@ -36,6 +36,8 @@ export interface ListingInput {
   images: string[];
   /** Where the buyer collects the item or meets the seller. Required to publish. */
   address: string;
+  /** A quick sale link: shared in one chat, kept off the shop page and Discover. A photo is optional. */
+  unlisted?: boolean;
 }
 
 export interface ProfileInput {
@@ -90,7 +92,7 @@ export class ListingService {
     for (const url of images) {
       if (!existing.has(url) && !this.ownsUpload(url, sellerId)) throw new ListingError("invalid_photo", "One of the photos couldn't be used. Upload it again.", "photos");
     }
-    if (input.status === "active" && images.length === 0) {
+    if (input.status === "active" && images.length === 0 && !input.unlisted) {
       throw new ListingError("invalid_listing", "Add at least one photo before publishing", "photos");
     }
     return { ...input, title, description, images, address };
@@ -113,10 +115,24 @@ export class ListingService {
     this.db.transaction(() => {
       this.db
         .prepare(
-          `INSERT INTO products (id, seller_id, title, description, price_naira, price_rusd, stock, status, category, handover_address, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO products (id, seller_id, title, description, price_naira, price_rusd, stock, status, category, handover_address, unlisted, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
-        .run(id, sellerId, input.title, input.description, input.priceNaira, this.priceUnits(input.priceNaira), input.stock, input.status, input.category, input.address || null, now, now);
+        .run(
+          id,
+          sellerId,
+          input.title,
+          input.description,
+          input.priceNaira,
+          this.priceUnits(input.priceNaira),
+          input.stock,
+          input.status,
+          input.category,
+          input.address || null,
+          input.unlisted ? 1 : 0,
+          now,
+          now,
+        );
       this.writeImages(id, input.images);
     })();
     return id;
@@ -128,10 +144,24 @@ export class ListingService {
     this.db.transaction(() => {
       this.db
         .prepare(
-          `UPDATE products SET title = ?, description = ?, price_naira = ?, price_rusd = ?, stock = ?, status = ?, category = ?, handover_address = ?, updated_at = ?
+          `UPDATE products SET title = ?, description = ?, price_naira = ?, price_rusd = ?, stock = ?, status = ?, category = ?, handover_address = ?,
+             unlisted = ?, updated_at = ?
            WHERE id = ? AND seller_id = ?`,
         )
-        .run(input.title, input.description, input.priceNaira, this.priceUnits(input.priceNaira), input.stock, input.status, input.category, input.address || null, this.now(), id, sellerId);
+        .run(
+          input.title,
+          input.description,
+          input.priceNaira,
+          this.priceUnits(input.priceNaira),
+          input.stock,
+          input.status,
+          input.category,
+          input.address || null,
+          input.unlisted ? 1 : 0,
+          this.now(),
+          id,
+          sellerId,
+        );
       this.writeImages(id, input.images);
     })();
   }

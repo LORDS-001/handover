@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, KeyRound, Lock, PackageCheck, ShieldAlert, Sparkles } from "lucide-react";
+import { Download, Flag, KeyRound, Lock, PackageCheck, ShieldAlert, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import QRCode from "react-qr-code";
 import { AddressLine } from "@/components/ui/address-line";
@@ -14,6 +14,8 @@ import { useToast } from "@/components/ui/toast";
 import { downloadText, loadCode, loadShortCode, qrPayload, recoveryText, saveCode, saveShortCode } from "@/lib/buyer-codes";
 import { api, errorMessage } from "@/lib/client/api";
 import { formatNaira } from "@/lib/money";
+import type { BuyerOrderView } from "@/lib/orders/buyer-view";
+import { buyerKeyFor, MAX_REPORT_NOTE, REPORT_LABEL, REPORT_REASONS, type ReportReason } from "@/lib/orders/feedback";
 import { parseCode, paymentHashFor, preimageToCode } from "@/lib/secret";
 import { generateShortCode, sealSecret } from "@/lib/short-code";
 import { CountdownRing } from "./countdown";
@@ -41,6 +43,9 @@ export interface LockedOrder {
   sellerPhone?: string | null;
   /** Where the seller hands the item over. */
   address?: string | null;
+  /** The buyer can report a problem from this phone (orders placed after reports existed). */
+  reportable?: boolean;
+  report?: BuyerOrderView["report"];
 }
 
 /**
@@ -51,9 +56,12 @@ export function LockedPanel({
   order,
   fallbackCode,
   onRelease,
+  onReported,
 }: {
   order: LockedOrder;
   fallbackCode?: `0x${string}` | null;
+  /** Called with the updated order after the buyer reports a problem. Without it, the report option is hidden. */
+  onReported?: (order: BuyerOrderView) => void;
   /** For deliveries: the buyer releases the money with their own code. Throws a user-facing message on failure. */
   onRelease?: (code: `0x${string}`) => Promise<void>;
 }) {
@@ -67,6 +75,28 @@ export function LockedPanel({
   const [recoveryError, setRecoveryError] = useState<string>();
   const [shortCode, setShortCode] = useState<string | null>(null);
   const [makingShort, setMakingShort] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const [reason, setReason] = useState<ReportReason | null>(null);
+  const [note, setNote] = useState("");
+  const [sendingReport, setSendingReport] = useState(false);
+  const [reportError, setReportError] = useState<string | null>(null);
+
+  const sendReport = async () => {
+    if (!code || !reason || !onReported) return;
+    setSendingReport(true);
+    setReportError(null);
+    try {
+      const key = await buyerKeyFor(code);
+      const { order: next } = await api<{ order: BuyerOrderView }>(`/api/orders/${order.id}/report`, { key, reason, note: note.trim() || undefined });
+      setReporting(false);
+      onReported(next);
+      toast(`${order.sellerName} has been told`);
+    } catch (e) {
+      setReportError(errorMessage(e));
+    } finally {
+      setSendingReport(false);
+    }
+  };
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the code lives in this browser's storage, read after mount
@@ -149,6 +179,19 @@ export function LockedPanel({
           )}
         </div>
       )}
+      {order.report && (
+        <div className="flex w-full max-w-sm flex-col gap-1 rounded-stat border border-warning/40 bg-warning-soft px-4 py-3 text-left text-small">
+          <p className="flex items-center gap-2 font-medium">
+            <Flag size={16} className="text-warning" aria-hidden />
+            You reported a problem
+          </p>
+          <p className="text-text-2">
+            {REPORT_LABEL[order.report.reason]}
+            {order.report.note ? `: "${order.report.note}"` : ""}. {order.sellerName} has been told. Your money stays locked: it goes to them
+            only if you show your code or tap &quot;I&apos;ve received it&quot;, and comes back to you if they refund or the hold ends.
+          </p>
+        </div>
+      )}
 
       {!checked ? (
         <div className="skeleton size-64 rounded-card" aria-hidden />
@@ -215,6 +258,19 @@ export function LockedPanel({
               </Button>
             </div>
           )}
+          {onReported && order.reportable && !order.report && (
+            <button
+              type="button"
+              onClick={() => {
+                setReportError(null);
+                setReporting(true);
+              }}
+              className="inline-flex items-center gap-1.5 text-small text-text-2 underline-offset-2 hover:text-text hover:underline"
+            >
+              <Flag size={14} aria-hidden />
+              Something wrong? Report a problem
+            </button>
+          )}
         </div>
       ) : (
         <div className="flex w-full max-w-sm flex-col gap-3 rounded-card border border-border p-5 text-left">
@@ -241,6 +297,57 @@ export function LockedPanel({
             Restore code
           </Button>
         </div>
+      )}
+
+      {onReported && code && (
+        <Dialog
+          open={reporting}
+          onClose={() => !sendingReport && setReporting(false)}
+          title="Report a problem"
+          description={`${order.sellerName} gets an email right away. Nobody else steps in: your money stays locked until you release it, ${order.sellerName} refunds you, or the hold ends and it comes back to you.`}
+        >
+          <div className="flex flex-col gap-4">
+            <fieldset className="flex flex-col gap-2">
+              <legend className="mb-1 text-small font-medium">What went wrong?</legend>
+              {REPORT_REASONS.map((r) => (
+                <label
+                  key={r}
+                  className="flex cursor-pointer items-center gap-3 rounded-control border border-border px-3 py-2.5 text-small has-[:checked]:border-ink has-[:checked]:bg-surface-2"
+                >
+                  <input type="radio" name="reason" value={r} checked={reason === r} onChange={() => setReason(r)} className="size-4" />
+                  {REPORT_LABEL[r]}
+                </label>
+              ))}
+            </fieldset>
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="report-note" className="text-small font-medium">
+                Details <span className="font-normal text-text-2">(optional)</span>
+              </label>
+              <textarea
+                id="report-note"
+                rows={3}
+                value={note}
+                maxLength={MAX_REPORT_NOTE}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="What happened? The seller sees this."
+                className="rounded-control border border-border bg-surface-2 px-3.5 py-2.5 text-body outline-none placeholder:text-text-3 focus:border-accent-ink focus:ring-2 focus:ring-accent/40"
+              />
+            </div>
+            {reportError && (
+              <p className="text-small text-danger" role="alert">
+                {reportError}
+              </p>
+            )}
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button variant="secondary" disabled={sendingReport} onClick={() => setReporting(false)}>
+                Cancel
+              </Button>
+              <Button variant="ink" loading={sendingReport} disabled={!reason} onClick={sendReport} icon={<Flag size={16} aria-hidden />}>
+                Send report
+              </Button>
+            </div>
+          </div>
+        </Dialog>
       )}
 
       {onRelease && code && (

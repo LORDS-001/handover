@@ -9,6 +9,7 @@ import {
   Store,
   Users,
   Wallet,
+  Zap,
   type LucideIcon,
 } from "lucide-react";
 
@@ -35,6 +36,7 @@ export const NAV: { title: string; items: NavItem[] }[] = [
   {
     title: "Sales",
     items: [
+      { href: "/dashboard/quick", label: "Quick sale link", icon: Zap },
       { href: "/dashboard/shop", label: "Shop page", icon: Store },
       { href: "/dashboard/share", label: "Share links", icon: Share2 },
       { href: "/dashboard/reputation", label: "Reputation", icon: BadgeCheck },

@@ -15,6 +15,7 @@ import { readRef } from "@/lib/client/ref-source";
 import { cn } from "@/lib/cn";
 import { ASSET, formatNaira, formatRusd } from "@/lib/money";
 import type { BuyerOrderView } from "@/lib/orders/buyer-view";
+import { buyerKeyFor, buyerKeyHash } from "@/lib/orders/feedback";
 import { generatePreimage, paymentHashFor } from "@/lib/secret";
 import { formatHoldLength } from "@/lib/time";
 import { LockedPanel, type LockedOrder } from "./locked-panel";
@@ -123,6 +124,8 @@ export function CheckoutFlow({
     try {
       const code = generatePreimage();
       const hash = await paymentHashFor(code);
+      // Lets this phone report a problem later without an account, and without revealing the code.
+      const keyHash = await buyerKeyHash(await buyerKeyFor(code));
       ({
         order: { id },
       } = await api<{ order: BuyerOrderView }>("/api/orders", {
@@ -131,7 +134,7 @@ export function CheckoutFlow({
         source: readRef(),
       }));
       saveCode(id, code, product.id); // on this device before any money moves
-      const { order: committed } = await api<{ order: BuyerOrderView }>(`/api/orders/${id}/commit`, { paymentHash: hash });
+      const { order: committed } = await api<{ order: BuyerOrderView }>(`/api/orders/${id}/commit`, { paymentHash: hash, buyerKeyHash: keyHash });
       setInvoice(committed.invoiceAddress);
       setOrderId(id);
       setStep("pay");

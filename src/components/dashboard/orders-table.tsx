@@ -181,6 +181,12 @@ export function OrdersTable({
                 Add a product
               </Link>
               <Link
+                href="/dashboard/quick"
+                className="inline-flex h-10 items-center rounded-control border border-border px-4 text-small font-medium text-text-2 hover:bg-surface-2 hover:text-text"
+              >
+                Quick sale link
+              </Link>
+              <Link
                 href="/dashboard/share"
                 className="inline-flex h-10 items-center rounded-control border border-border px-4 text-small font-medium text-text-2 hover:bg-surface-2 hover:text-text"
               >

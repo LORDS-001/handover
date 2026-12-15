@@ -1,6 +1,7 @@
 import "server-only";
 import { PLATFORM_FEE_RATE } from "@/lib/catalog";
 import type { DB } from "@/lib/db";
+import type { ReportReason } from "@/lib/orders/feedback";
 import type { OrderSource } from "@/lib/orders/service";
 import type { ClosedBy, OrderState } from "@/lib/orders/state";
 
@@ -31,6 +32,11 @@ export interface TrackRecord {
   completionRate: number | null;
   /** Median hours from lock to release. */
   medianHandoverHours: number | null;
+  /** Average buyer rating (1-5), or null before the first one. */
+  ratingAverage: number | null;
+  ratingCount: number;
+  /** Buyer problem reports that didn't end in a release or the seller's own refund. */
+  openReports: number;
 }
 
 export interface ProductSummary {
@@ -51,6 +57,8 @@ export interface ProductDetail extends ProductSummary {
   images: string[];
   /** Where the item is handed over. Null on listings made before it was required. */
   address: string | null;
+  /** A quick sale link: reachable by its link only, not shown on the shop or in Discover. */
+  unlisted: boolean;
 }
 
 export interface OrderView {
@@ -73,6 +81,12 @@ export interface OrderView {
   closedBy: ClosedBy | null;
   product: { id: string; title: string; category: string; imageUrl: string | null; address: string | null };
   seller: SellerSummary;
+  /** Paid from Handover's demo wallet (test money). */
+  testMoney: boolean;
+  /** The buyer can report a problem (their browser registered a report key at checkout). */
+  reportable: boolean;
+  report: { reason: ReportReason; note: string | null; createdAt: number } | null;
+  rating: { stars: number; comment: string | null } | null;
 }
 
 export interface SellerProductRow {
@@ -89,6 +103,8 @@ export interface SellerProductRow {
   updatedAt: number;
   /** No handover address yet (listings made before it was required). */
   needsAddress: number;
+  /** 1 for a quick sale link. */
+  unlisted: number;
 }
 
 /* ── Helpers ───────────────────────────────────────────────────────────── */
@@ -155,7 +171,7 @@ const toProduct = (r: ProductRow & { seller_id: string }): ProductSummary => ({
 /** Discover feed: every active listing, newest first (PRD B7). Small enough to filter client-side. */
 export function feed(db: DB): ProductSummary[] {
   return (
-    db.prepare(`${PRODUCT_SELECT} WHERE p.status = 'active' ORDER BY p.created_at DESC`).all() as (ProductRow & {
+    db.prepare(`${PRODUCT_SELECT} WHERE p.status = 'active' AND p.unlisted = 0 ORDER BY p.created_at DESC`).all() as (ProductRow & {
       seller_id: string;
     })[]
   ).map(toProduct);
@@ -207,6 +223,14 @@ export function trackRecord(db: DB, sellerId: string): TrackRecord {
     .map((r) => r.d)
     .sort((a, b) => a - b);
 
+  const ratings = db.prepare("SELECT AVG(stars) AS avg, COUNT(*) AS n FROM ratings WHERE seller_id = ?").get(sellerId) as { avg: number | null; n: number };
+  const reports = db
+    .prepare(
+      `SELECT COUNT(*) AS n FROM order_reports r JOIN orders o ON o.id = r.order_id
+       WHERE o.seller_id = ? AND o.state != 'completed' AND NOT (o.state = 'expired_refunded' AND o.closed_by = 'seller')`,
+    )
+    .get(sellerId) as { n: number };
+
   const completed = totals.completed ?? 0;
   const refunded = totals.refunded ?? 0;
   return {
@@ -215,7 +239,28 @@ export function trackRecord(db: DB, sellerId: string): TrackRecord {
     repeatBuyers: repeat.n,
     completionRate: completed + refunded > 0 ? completed / (completed + refunded) : null,
     medianHandoverHours: durations.length ? durations[Math.floor(durations.length / 2)] / 3_600_000 : null,
+    ratingAverage: ratings.n > 0 ? ratings.avg : null,
+    ratingCount: ratings.n,
+    openReports: reports.n,
   };
+}
+
+export interface RatingView {
+  stars: number;
+  comment: string | null;
+  createdAt: number;
+  item: string;
+}
+
+/** A shop's newest buyer ratings. Every one comes from a buyer who paid and released the money. */
+export function recentRatings(db: DB, sellerId: string, limit = 6): RatingView[] {
+  return db
+    .prepare(
+      `SELECT r.stars, r.comment, r.created_at AS createdAt, p.title AS item
+       FROM ratings r JOIN orders o ON o.id = r.order_id JOIN products p ON p.id = o.product_id
+       WHERE r.seller_id = ? ORDER BY r.created_at DESC LIMIT ?`,
+    )
+    .all(sellerId, limit) as RatingView[];
 }
 
 export function shopBySlug(db: DB, slug: string) {
@@ -223,7 +268,7 @@ export function shopBySlug(db: DB, slug: string) {
   if (!row) return null;
   const products = (
     db
-      .prepare(`${PRODUCT_SELECT} WHERE p.seller_id = ? AND p.status = 'active' ORDER BY p.stock = 0, p.created_at DESC`)
+      .prepare(`${PRODUCT_SELECT} WHERE p.seller_id = ? AND p.status = 'active' AND p.unlisted = 0 ORDER BY p.stock = 0, p.created_at DESC`)
       .all(row.id) as (ProductRow & { seller_id: string })[]
   ).map(toProduct);
   return { seller: profile(row), record: trackRecord(db, row.id), products };
@@ -231,18 +276,25 @@ export function shopBySlug(db: DB, slug: string) {
 
 export function productById(db: DB, id: string) {
   const row = db
-    .prepare(`${PRODUCT_SELECT.replace("SELECT p.id,", "SELECT p.description, p.status, p.handover_address, p.id,")} WHERE p.id = ?`)
+    .prepare(`${PRODUCT_SELECT.replace("SELECT p.id,", "SELECT p.description, p.status, p.handover_address, p.unlisted, p.id,")} WHERE p.id = ?`)
     .get(id) as
-    | (ProductRow & { seller_id: string; description: string; status: ProductDetail["status"]; handover_address: string | null })
+    | (ProductRow & { seller_id: string; description: string; status: ProductDetail["status"]; handover_address: string | null; unlisted: number })
     | undefined;
   if (!row) return null;
   const images = (
     db.prepare("SELECT url FROM product_images WHERE product_id = ? ORDER BY position").all(id) as { url: string }[]
   ).map((r) => r.url);
-  const product: ProductDetail = { ...toProduct(row), description: row.description, status: row.status, images, address: row.handover_address };
+  const product: ProductDetail = {
+    ...toProduct(row),
+    description: row.description,
+    status: row.status,
+    images,
+    address: row.handover_address,
+    unlisted: row.unlisted === 1,
+  };
   const more = (
     db
-      .prepare(`${PRODUCT_SELECT} WHERE p.seller_id = ? AND p.id != ? AND p.status = 'active' AND p.stock > 0 ORDER BY p.created_at DESC LIMIT 4`)
+      .prepare(`${PRODUCT_SELECT} WHERE p.seller_id = ? AND p.id != ? AND p.status = 'active' AND p.unlisted = 0 AND p.stock > 0 ORDER BY p.created_at DESC LIMIT 4`)
       .all(row.seller_id, id) as (ProductRow & { seller_id: string })[]
   ).map(toProduct);
   return { product, record: trackRecord(db, row.seller_id), more };
@@ -253,8 +305,13 @@ export function productById(db: DB, id: string) {
 const ORDER_SELECT = `
   SELECT o.*, p.title AS product_title, p.category AS product_category, p.handover_address AS product_address,
          (SELECT url FROM product_images i WHERE i.product_id = p.id ORDER BY position LIMIT 1) AS product_image,
-         s.display_name, s.shop_slug, s.verified, s.location, s.avatar_url, s.phone
-  FROM orders o JOIN products p ON p.id = o.product_id JOIN sellers s ON s.id = o.seller_id`;
+         s.display_name, s.shop_slug, s.verified, s.location, s.avatar_url, s.phone,
+         EXISTS (SELECT 1 FROM events e WHERE e.order_id = o.id AND e.type = 'demo_wallet_paid') AS test_money,
+         rp.reason AS report_reason, rp.note AS report_note, rp.created_at AS report_at,
+         rt.stars AS rating_stars, rt.comment AS rating_comment
+  FROM orders o JOIN products p ON p.id = o.product_id JOIN sellers s ON s.id = o.seller_id
+       LEFT JOIN order_reports rp ON rp.order_id = o.id
+       LEFT JOIN ratings rt ON rt.order_id = o.id`;
 
 type OrderRowJoined = {
   id: string;
@@ -278,6 +335,13 @@ type OrderRowJoined = {
   product_image: string | null;
   product_address: string | null;
   seller_id: string;
+  buyer_key_hash: string | null;
+  test_money: number;
+  report_reason: ReportReason | null;
+  report_note: string | null;
+  report_at: number | null;
+  rating_stars: number | null;
+  rating_comment: string | null;
 } & Omit<SellerRow, "id" | "bio" | "cover_url" | "created_at">;
 
 const toOrder = (r: OrderRowJoined): OrderView => ({
@@ -298,6 +362,10 @@ const toOrder = (r: OrderRowJoined): OrderView => ({
   closedBy: r.closed_by,
   product: { id: r.product_id, title: r.product_title, category: r.product_category, imageUrl: r.product_image, address: r.product_address },
   seller: toSummary({ ...r, id: r.seller_id, bio: null, cover_url: null, created_at: 0 }),
+  testMoney: r.test_money === 1,
+  reportable: r.buyer_key_hash !== null,
+  report: r.report_reason ? { reason: r.report_reason, note: r.report_note, createdAt: r.report_at ?? 0 } : null,
+  rating: r.rating_stars !== null ? { stars: r.rating_stars, comment: r.rating_comment } : null,
 });
 
 export function orderById(db: DB, id: string): OrderView | null {
@@ -349,7 +417,7 @@ export function sellerProducts(db: DB, sellerId: string): SellerProductRow[] {
               p.updated_at AS updatedAt, ${FIRST_IMAGE} AS imageUrl,
               (SELECT COUNT(*) FROM orders o WHERE o.product_id = p.id AND o.state = 'completed') AS unitsSold,
               (SELECT COUNT(*) FROM orders o WHERE o.product_id = p.id AND o.state = 'locked') AS lockedNow,
-              p.handover_address IS NULL AS needsAddress
+              p.handover_address IS NULL AS needsAddress, p.unlisted
        FROM products p WHERE p.seller_id = ? AND p.status != 'archived'
        ORDER BY p.status = 'draft' DESC, p.updated_at DESC`,
     )
@@ -401,7 +469,7 @@ export function following(db: DB, followerId: string) {
     ? (
         db
           .prepare(
-            `${PRODUCT_SELECT} WHERE p.status = 'active' AND p.seller_id IN (${ids.map(() => "?").join(",")})
+            `${PRODUCT_SELECT} WHERE p.status = 'active' AND p.unlisted = 0 AND p.seller_id IN (${ids.map(() => "?").join(",")})
              ORDER BY p.created_at DESC LIMIT 12`,
           )
           .all(...ids) as (ProductRow & { seller_id: string })[]
@@ -411,4 +479,76 @@ export function following(db: DB, followerId: string) {
     sellers: sellers.map((s) => ({ ...profile(s), ...trackRecord(db, s.id) })),
     products,
   };
+}
+
+/* ── Public proof ──────────────────────────────────────────────────────── */
+
+export interface ProofPayment {
+  orderId: string;
+  item: string;
+  shop: string;
+  shopSlug: string;
+  amountNaira: number;
+  amountRusd: string;
+  state: OrderState;
+  closedBy: ClosedBy | null;
+  paymentHash: string;
+  lockedAt: number;
+  closedAt: number | null;
+  testMoney: boolean;
+}
+
+export interface ProofSummary {
+  locked: number;
+  released: number;
+  refunded: number;
+  heldNow: number;
+  volumeRusd: bigint;
+  medianLockMs: number | null;
+}
+
+/** Real orders that locked money on this server's Fiber node. Seeded demo orders never touched a node, so they're left out. */
+const PROOF_WHERE = `o.locked_at IS NOT NULL AND o.payment_hash IS NOT NULL
+  AND o.id NOT IN (SELECT order_id FROM events WHERE type = 'seeded_demo_data')`;
+
+export function proofSummary(db: DB): ProofSummary {
+  const row = db
+    .prepare(
+      `SELECT COUNT(*) AS locked,
+              COALESCE(SUM(o.state = 'completed'), 0) AS released,
+              COALESCE(SUM(o.state = 'expired_refunded'), 0) AS refunded,
+              COALESCE(SUM(o.state = 'locked'), 0) AS heldNow
+       FROM orders o WHERE ${PROOF_WHERE}`,
+    )
+    .get() as { locked: number; released: number; refunded: number; heldNow: number };
+  // Summed as BigInt: amounts are base units of the payment asset and can pass 2^53.
+  const amounts = db.prepare(`SELECT o.amount_rusd AS a FROM orders o WHERE ${PROOF_WHERE}`).all() as { a: string }[];
+  const spans = (
+    db.prepare(`SELECT o.completed_at - o.locked_at AS d FROM orders o WHERE ${PROOF_WHERE} AND o.state = 'completed'`).all() as { d: number }[]
+  )
+    .map((r) => r.d)
+    .sort((a, b) => a - b);
+  return {
+    ...row,
+    volumeRusd: amounts.reduce((sum, r) => sum + BigInt(r.a), BigInt(0)),
+    medianLockMs: spans.length ? spans[Math.floor(spans.length / 2)] : null,
+  };
+}
+
+export function proofPayments(db: DB, limit = 100): ProofPayment[] {
+  return db
+    .prepare(
+      `SELECT o.id AS orderId, CASE WHEN p.unlisted = 1 THEN 'Private sale' ELSE p.title END AS item, s.display_name AS shop, s.shop_slug AS shopSlug,
+              o.amount_naira AS amountNaira, o.amount_rusd AS amountRusd, o.state, o.closed_by AS closedBy,
+              o.payment_hash AS paymentHash, o.locked_at AS lockedAt, COALESCE(o.completed_at, o.closed_at) AS closedAt,
+              EXISTS (SELECT 1 FROM events e WHERE e.order_id = o.id AND e.type = 'demo_wallet_paid') AS testMoney
+       FROM orders o JOIN products p ON p.id = o.product_id JOIN sellers s ON s.id = o.seller_id
+       WHERE ${PROOF_WHERE}
+       ORDER BY o.locked_at DESC LIMIT ?`,
+    )
+    .all(limit)
+    .map((r) => {
+      const row = r as Omit<ProofPayment, "testMoney"> & { testMoney: number };
+      return { ...row, testMoney: row.testMoney === 1 };
+    });
 }

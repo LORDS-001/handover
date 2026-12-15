@@ -7,7 +7,8 @@ import { ShareButton } from "@/components/storefront/share-button";
 import { formatVolume } from "@/components/storefront/track-record";
 import { Avatar } from "@/components/ui/avatar";
 import { ProductCard } from "@/components/ui/product-card";
-import { shopBySlug } from "@/server/queries";
+import { RatingSummary, RatingsList } from "@/components/storefront/ratings";
+import { recentRatings, shopBySlug } from "@/server/queries";
 import { pageData } from "@/server/services";
 
 const SINCE = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric" });
@@ -31,6 +32,7 @@ export default async function ShopPage({ params }: { params: Promise<{ slug: str
   const shop = shopBySlug(db, slug);
   if (!shop) notFound();
   const { seller, record, products } = shop;
+  const ratings = recentRatings(db, seller.id);
 
   const stats = [
     { label: "Completed orders", value: record.completedOrders.toLocaleString("en-NG") },
@@ -90,6 +92,7 @@ export default async function ShopPage({ params }: { params: Promise<{ slug: str
             </div>
           ))}
         </dl>
+        <RatingSummary record={record} />
       </section>
 
       <section aria-labelledby="products-title" className="mt-10 flex flex-col gap-4">
@@ -109,6 +112,15 @@ export default async function ShopPage({ params }: { params: Promise<{ slug: str
           </div>
         )}
       </section>
+
+      {ratings.length > 0 && (
+        <section aria-labelledby="ratings-title" className="mt-10 flex flex-col gap-4">
+          <h2 id="ratings-title" className="text-h2 font-bold">
+            What buyers say
+          </h2>
+          <RatingsList ratings={ratings} />
+        </section>
+      )}
     </div>
   );
 }

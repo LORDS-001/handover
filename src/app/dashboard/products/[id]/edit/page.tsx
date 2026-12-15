@@ -32,6 +32,7 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
           images: p.images,
           lockedNow,
           address: p.address ?? "",
+          unlisted: p.unlisted,
         }}
       />
     </div>

@@ -103,3 +103,17 @@ describe("order emails", () => {
     expect(sent.filter((to) => to !== "tola@example.com")).toHaveLength(BUYER_EMAILS_PER_DAY);
   });
 });
+
+describe("problem reports", () => {
+  it("tells only the seller what the buyer said, and that the money stays locked", () => {
+    const notices = orderNotices({ ...order, report: { reason: "not_received", note: "Rider never came" } }, "reported", "buyer", url);
+    expect(notices).toHaveLength(1);
+    const [seller] = notices;
+    expect(seller.to).toBe("tola@example.com");
+    expect(seller.subject).toBe("Problem reported: Vintage denim jacket");
+    expect(seller.lines.join(" ")).toContain("I haven't received it");
+    expect(seller.lines.join(" ")).toContain('"Rider never came"');
+    expect(seller.lines.join(" ")).toMatch(/stays locked/);
+    expect(seller.lines.join(" ")).toContain("buyer@example.com");
+  });
+});
