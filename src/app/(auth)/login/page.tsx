@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Log in · Handover" };
 
 async function LoginForm() {
   await connection();
-  return <EmailAuth mode="login" demo={getConfig().DEMO_SIGNIN === "1" && getConfig().ESCROW_MODE !== "fiber"} />;
+  return <EmailAuth mode="login" demo={getConfig().DEMO_SIGNIN === "1"} />;
 }
 
 export default function LoginPage() {

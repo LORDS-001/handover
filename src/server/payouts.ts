@@ -1,5 +1,6 @@
 import "server-only";
 import { getConfig } from "@/lib/config";
+import { isDemoSeller } from "@/lib/demo";
 import { emailConfigured, sendUpdateEmail } from "@/lib/email";
 import { ApiError } from "./api";
 import { authService, sessionEmail } from "./auth";
@@ -9,6 +10,7 @@ export async function payoutSeller() {
   const email = await sessionEmail();
   const seller = email ? authService().sellerByEmail(email) : null;
   if (!email || !seller) throw new ApiError(401, "unauthorized", "Sign in as a seller first");
+  if (isDemoSeller(seller.id)) throw new ApiError(403, "demo_shop", "Cash-out is turned off in the demo shop. Create your own shop to get paid.");
   return { ...seller, email };
 }
 

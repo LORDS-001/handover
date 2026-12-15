@@ -1,5 +1,6 @@
 import nodemailer, { type Transporter } from "nodemailer";
 import type { Config } from "./config";
+import { isDemoEmail } from "./demo";
 
 let transport: Transporter | undefined;
 
@@ -19,6 +20,7 @@ function transporter(config: Config) {
 
 /** The sign-in email. Plain words, one button, the link in text as a fallback. */
 export async function sendSignInEmail(config: Config, to: string, link: string) {
+  if (isDemoEmail(to)) return; // The demo shops' made-up addresses: nobody to send to.
   const from = config.EMAIL_FROM ?? `Handover <${config.SMTP_USER}>`;
   const text = [
     "Here's your link to sign in to Handover:",
@@ -54,6 +56,7 @@ export async function sendUpdateEmail(
   config: Config,
   message: { to: string; subject: string; title: string; lines: string[]; button: { label: string; url: string } },
 ) {
+  if (isDemoEmail(message.to)) return;
   const from = config.EMAIL_FROM ?? `Handover <${config.SMTP_USER}>`;
   // The title carries the key fact ("2.47 CKB sent to your wallet"), so the plain-text copy needs it too.
   const text = [message.title, ...message.lines, `${message.button.label}: ${message.button.url}`].join("\n\n");
