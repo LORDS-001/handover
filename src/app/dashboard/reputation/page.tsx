@@ -20,7 +20,7 @@ export default async function ReputationPage() {
   const explain = [
     {
       Icon: ShieldCheck,
-      title: `${r.completedOrders.toLocaleString("en-NG")} completed orders`,
+      title: `${r.completedOrders.toLocaleString("en-NG")} completed ${r.completedOrders === 1 ? "order" : "orders"}`,
       body: "Every one is a buyer who checked the item and released the money themselves. It can't be faked with reviews.",
     },
     {

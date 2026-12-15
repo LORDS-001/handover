@@ -7,7 +7,7 @@ import { preimageToCode } from "./secret";
 
 const KEY = "handover.codes";
 
-type Store = Record<string, { code: `0x${string}`; savedAt: number }>;
+type Store = Record<string, { code: `0x${string}`; savedAt: number; productId?: string }>;
 
 function read(): Store {
   try {
@@ -17,9 +17,11 @@ function read(): Store {
   }
 }
 
-export function saveCode(orderId: string, code: `0x${string}`) {
+export function saveCode(orderId: string, code: `0x${string}`, productId?: string) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ ...read(), [orderId]: { code, savedAt: Date.now() } }));
+    const store = read();
+    productId ??= store[orderId]?.productId;
+    localStorage.setItem(KEY, JSON.stringify({ ...store, [orderId]: { code, savedAt: Date.now(), productId } }));
   } catch {
     /* private mode: the recovery copy is the fallback */
   }
@@ -27,6 +29,18 @@ export function saveCode(orderId: string, code: `0x${string}`) {
 
 export function loadCode(orderId: string): `0x${string}` | null {
   return read()[orderId]?.code ?? null;
+}
+
+/** Long enough to cover the payment window plus the hold. */
+const RECENT_MS = 48 * 3_600_000;
+
+/** The newest order this device started for a product in the last two days, so the buyer can get back to it. */
+export function recentOrderFor(productId: string, now = Date.now()): string | null {
+  let best: { id: string; at: number } | null = null;
+  for (const [id, v] of Object.entries(read())) {
+    if (v.productId === productId && now - v.savedAt < RECENT_MS && (!best || v.savedAt > best.at)) best = { id, at: v.savedAt };
+  }
+  return best?.id ?? null;
 }
 
 /** What the seller's camera reads: version, order id, preimage. */

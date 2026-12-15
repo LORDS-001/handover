@@ -1,6 +1,45 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { Logo } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { sessionEmail } from "@/server/auth";
+
+function SignedOutLinks() {
+  return (
+    <>
+      <Link href="/login" className="hidden h-10 items-center rounded-control px-3 text-body font-medium text-text-2 hover:text-text sm:inline-flex">
+        Log in
+      </Link>
+      <Link
+        href="/signup"
+        className="inline-flex h-10 items-center rounded-control bg-ink px-4 text-body font-medium text-on-ink transition-opacity hover:opacity-90"
+      >
+        Start selling
+      </Link>
+    </>
+  );
+}
+
+/** A signed-in seller looking at their own shop page needs a way back, not "Log in". */
+async function AccountLinks() {
+  if (!(await sessionEmail())) return <SignedOutLinks />;
+  return (
+    <Link
+      href="/dashboard"
+      className="inline-flex h-10 items-center rounded-control bg-ink px-4 text-body font-medium text-on-ink transition-opacity hover:opacity-90"
+    >
+      Dashboard
+    </Link>
+  );
+}
+
+const PhoneLogin = () => (
+  <Link href="/login" className="rounded-full px-3 py-1.5 text-text-2 hover:bg-surface-2">Log in</Link>
+);
+
+async function PhoneAccountLink() {
+  return (await sessionEmail()) ? null : <PhoneLogin />;
+}
 
 /** Storefront header: buyer pages are mobile-first (design.md §12). */
 export function PublicHeader() {
@@ -17,21 +56,17 @@ export function PublicHeader() {
         </div>
         <div className="flex items-center gap-2">
           <ThemeToggle className="hidden sm:inline-flex" />
-          <Link href="/login" className="hidden h-10 items-center rounded-control px-3 text-body font-medium text-text-2 hover:text-text sm:inline-flex">
-            Log in
-          </Link>
-          <Link
-            href="/signup"
-            className="inline-flex h-10 items-center rounded-control bg-ink px-4 text-body font-medium text-on-ink transition-opacity hover:opacity-90"
-          >
-            Start selling
-          </Link>
+          <Suspense fallback={<SignedOutLinks />}>
+            <AccountLinks />
+          </Suspense>
         </div>
       </div>
       <nav aria-label="Main" className="flex gap-1 overflow-x-auto whitespace-nowrap border-t border-border px-4 py-2 text-small md:hidden">
         <Link href="/discover" className="rounded-full px-3 py-1.5 text-text-2 hover:bg-surface-2">Discover</Link>
         <Link href="/#how" className="rounded-full px-3 py-1.5 text-text-2 hover:bg-surface-2">How it works</Link>
-        <Link href="/login" className="rounded-full px-3 py-1.5 text-text-2 hover:bg-surface-2">Log in</Link>
+        <Suspense fallback={<PhoneLogin />}>
+          <PhoneAccountLink />
+        </Suspense>
       </nav>
     </header>
   );

@@ -11,7 +11,7 @@ import { api, errorMessage } from "@/lib/client/api";
  * The emailed link lands here. Signing in takes a tap, not just opening the page,
  * because email security scanners open links and would otherwise spend them.
  */
-export function VerifyLink() {
+export function VerifyLink({ signedIn = false }: { signedIn?: boolean }) {
   const router = useRouter();
   const token = useSearchParams().get("token") ?? "";
   const [busy, setBusy] = useState(false);
@@ -29,6 +29,25 @@ export function VerifyLink() {
       setBusy(false);
     }
   };
+
+  if ((!token || error) && signedIn) {
+    return (
+      <div className="flex flex-col items-center gap-4 rounded-window bg-surface p-8 text-center shadow-1 dark:border dark:border-border">
+        <span className="grid size-14 place-items-center rounded-full bg-accent-soft text-accent-ink">
+          <LogIn size={26} strokeWidth={1.75} aria-hidden />
+        </span>
+        <h1 className="text-h1 font-bold">You&apos;re already signed in</h1>
+        <p className="text-body text-text-2">This link no longer works, but you don&apos;t need it: this device is signed in.</p>
+        <Link
+          href="/dashboard"
+          className="mt-2 inline-flex h-12 w-full items-center justify-center gap-2 rounded-control bg-accent px-5 font-medium text-on-accent hover:bg-accent-hover"
+        >
+          Go to your dashboard
+          <ArrowRight size={18} aria-hidden />
+        </Link>
+      </div>
+    );
+  }
 
   if (!token || error) {
     return (

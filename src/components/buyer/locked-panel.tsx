@@ -14,6 +14,17 @@ import { formatNaira } from "@/lib/money";
 import { parseCode, paymentHashFor, preimageToCode } from "@/lib/secret";
 import { CountdownRing } from "./countdown";
 
+/** Lagos time on server and client alike, so the first render matches. */
+const DEADLINE = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Africa/Lagos",
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  hour: "numeric",
+  minute: "2-digit",
+  hour12: true,
+});
+
 export interface LockedOrder {
   id: string;
   amountNaira: number;
@@ -96,6 +107,10 @@ export function LockedPanel({
       </div>
 
       <CountdownRing start={order.lockedAt} end={order.expiresAt} />
+      <p className="-mt-2 max-w-sm text-small text-text-2">
+        Meet by <span className="font-medium text-text">{DEADLINE.format(order.expiresAt)}</span>. If the handover doesn&apos;t happen by
+        then, your money comes back to you on its own.
+      </p>
 
       {!checked ? (
         <div className="skeleton size-64 rounded-card" aria-hidden />
@@ -106,8 +121,13 @@ export function LockedPanel({
           </div>
           <div className="w-full max-w-sm rounded-stat bg-surface-2 px-4 py-3">
             <p className="mb-1 text-caption text-text-2">Your code</p>
-            <p className="mono num break-all text-[15px] font-medium leading-7 tracking-[0.06em]" aria-label={`Code ${pretty.split("-").join(" ")}`}>
-              {pretty}
+            {/* Each group stays whole, so a line never breaks mid-group. */}
+            <p className="mono num text-[15px] font-medium leading-7 tracking-[0.06em] [word-spacing:0.35em]" aria-label={`Code ${pretty.split("-").join(" ")}`}>
+              {pretty.split("-").map((g, i) => (
+                <span key={i}>
+                  <span className="whitespace-nowrap">{g}</span>{" "}
+                </span>
+              ))}
             </p>
           </div>
           <div className="grid w-full max-w-sm grid-cols-2 gap-2">

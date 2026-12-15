@@ -139,7 +139,7 @@ function AwaitingPayment({
                   }
                 }}
               >
-                Pay {formatNaira(order.amountNaira)} from the demo wallet
+                Pay {formatNaira(order.amountNaira)} with demo wallet
               </Button>
               {!preview && order.invoiceAddress && <OwnWalletPay invoice={order.invoiceAddress} />}
               <Button
@@ -322,7 +322,7 @@ export function BuyerOrder({
       {body}
       <ItemRow order={order} />
       <p className="text-center text-caption text-text-3">
-        Placed {formatDateTime(order.createdAt)} · Questions about the item? Message {s.name} directly.
+        Placed {formatDateTime(order.createdAt)} · Questions about the item? Ask {s.name} in the chat where you found it.
       </p>
     </div>
   );

@@ -20,7 +20,7 @@ export interface SettingsData {
 }
 
 /** Shop profile: name, photo, about, location. */
-export function SettingsForm({ initial }: { initial: SettingsData }) {
+export function SettingsForm({ initial, host }: { initial: SettingsData; host: string }) {
   const toast = useToast();
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -107,7 +107,7 @@ export function SettingsForm({ initial }: { initial: SettingsData }) {
           error={nameError}
           maxLength={60}
         />
-        <Input label="Shop link" icon={<AtSign size={17} aria-hidden />} value={data.slug} readOnly hint={`handover.ng/s/${data.slug} · changing it breaks links you've already shared`} />
+        <Input label="Shop link" icon={<AtSign size={17} aria-hidden />} value={data.slug} readOnly hint={`${host}/s/${data.slug} · changing it breaks links you've already shared`} />
         <div className="flex flex-col gap-1.5">
           <label htmlFor="bio" className="text-small font-medium">About your shop</label>
           <textarea
