@@ -76,6 +76,8 @@ export interface SendPaymentParams {
   max_fee_amount?: Hex;
   udt_type_script?: Script;
   allow_self_payment?: boolean;
+  /** Pay target_pubkey directly, with no invoice; the node picks the secret and payment hash. */
+  keysend?: boolean;
   dry_run?: boolean;
 }
 

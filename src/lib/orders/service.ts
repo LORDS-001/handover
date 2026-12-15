@@ -7,6 +7,12 @@ import { isHash256, parseCode, paymentHashFor } from "../secret";
 import { canTransition, releasesStock, type ClosedBy, type OrderState } from "./state";
 
 export const ORDER_SOURCES = ["whatsapp", "instagram", "x", "direct"] as const;
+
+/**
+ * The hosted demo wallet is Handover's own money. It only pays orders up to this price,
+ * and what it pays never counts toward a seller's cash-out (see PayoutService.summary).
+ */
+export const DEMO_WALLET_MAX_NAIRA = 200_000;
 export type OrderSource = (typeof ORDER_SOURCES)[number];
 
 export interface OrderRow {
@@ -44,7 +50,8 @@ export type OrderErrorCode =
   | "too_many_attempts"
   | "expired"
   | "settling"
-  | "payment_failed";
+  | "payment_failed"
+  | "over_limit";
 
 export class OrderError extends Error {
   constructor(public readonly code: OrderErrorCode, message: string) {
@@ -209,6 +216,14 @@ export class OrderService {
       throw new OrderError("bad_state", "Order isn't waiting for payment");
     }
     if (this.now() > (order.payment_due_at ?? 0)) throw new OrderError("expired", "Payment window has closed");
+    if (order.amount_naira > DEMO_WALLET_MAX_NAIRA) {
+      throw new OrderError(
+        "over_limit",
+        `The demo wallet pays up to ₦${DEMO_WALLET_MAX_NAIRA.toLocaleString("en-NG")} per order. Pay from your own Fiber wallet instead.`,
+      );
+    }
+    // Marked before sending: if this lands, the seller was paid with Handover's test money.
+    this.log(orderId, "demo_wallet_paid", {});
     const result = await this.escrow.payFromDemoWallet(order.invoice_address);
     this.log(orderId, "payment_sent", { status: result.status, error: result.error });
     if (result.status === "Failed") {

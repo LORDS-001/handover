@@ -1,17 +1,28 @@
 import { z } from "zod";
-import { ApiError, handler, readJson } from "@/server/api";
-import { currentSeller } from "@/server/dashboard";
+import { getConfig } from "@/lib/config";
+import { formatRusd } from "@/lib/money";
+import { shortWalletId } from "@/lib/payouts";
+import { handler, readJson } from "@/server/api";
+import { payoutSeller, sendNotice } from "@/server/payouts";
 import { coreServices } from "@/server/services";
 
-const Body = z.object({ invoice: z.string().min(1, "Paste the payment request from your wallet").max(4000) });
+/** Base units of the payment asset, as a string of digits (amounts can exceed 2^53). */
+const Body = z.object({ amount: z.string().regex(/^\d{1,30}$/, "Enter an amount to cash out") });
 
-/** PRD S7: the seller cashes out to their own Fiber wallet by pasting a payment request from it. */
+/** PRD S7: the seller cashes out to the Fiber wallet they confirmed by email. Nowhere else. */
 export const POST = handler(async (req) => {
-  const { invoice } = await readJson(req, Body);
-  const seller = await currentSeller();
-  if (!seller) throw new ApiError(401, "unauthorized", "Sign in as a seller first");
+  const { amount } = await readJson(req, Body);
+  const seller = await payoutSeller();
   const { payouts } = coreServices();
-  const payout = await payouts.request(seller.id, invoice);
+  const payout = await payouts.request(seller.id, BigInt(amount));
+  sendNotice(seller.email, {
+    subject: "You cashed out from Handover",
+    title: `${formatRusd(payout.amount_rusd, getConfig().RUSD_DECIMALS)} ${payout.status === "sent" ? "sent" : "on its way"} to your wallet`,
+    lines: [
+      `We sent it to your Fiber wallet ${shortWalletId(payout.destination ?? "")}. Reference ${payout.id}.`,
+      "If this wasn't you, sign in and check your wallet page.",
+    ],
+  });
   return Response.json({
     payout: { id: payout.id, status: payout.status, amount: payout.amount_rusd },
     available: payouts.summary(seller.id).available.toString(),

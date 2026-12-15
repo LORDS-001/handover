@@ -176,4 +176,20 @@ export const migrations: string[] = [
   CREATE INDEX payouts_seller ON payouts(seller_id, created_at DESC);
   CREATE UNIQUE INDEX payouts_live_hash ON payouts(payment_hash) WHERE status != 'failed';
   `,
+  /* 8: a saved cash-out wallet per seller. A new one only counts once the seller types the code we
+        emailed them, and after a change cash-outs wait a day, so a stolen session can't redirect money.
+        The code is stored as a SHA-256 hash with an attempt counter. */ `
+  CREATE TABLE payout_destinations (
+    seller_id         TEXT PRIMARY KEY REFERENCES sellers(id),
+    wallet_id         TEXT,
+    confirmed_at      INTEGER,
+    active_at         INTEGER,
+    pending_wallet_id TEXT,
+    code_hash         TEXT,
+    code_expires_at   INTEGER,
+    code_attempts     INTEGER NOT NULL DEFAULT 0,
+    updated_at        INTEGER NOT NULL
+  );
+  ALTER TABLE payouts ADD COLUMN destination TEXT;
+  `,
 ];
