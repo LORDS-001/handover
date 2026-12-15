@@ -30,6 +30,8 @@ export const metadata: Metadata = {
   title: { default: "Handover — pay with protection", template: "%s · Handover" },
   description:
     "Buy from social sellers with protection. Your money is locked until you show your code at handover, and returned if the handover doesn't happen.",
+  applicationName: "Handover",
+  appleWebApp: { capable: true, title: "Handover", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {

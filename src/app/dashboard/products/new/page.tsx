@@ -1,4 +1,5 @@
 import { NoShop } from "@/components/dashboard/no-shop";
+import { isDemoSeller } from "@/lib/demo";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { ProductEditor } from "@/components/dashboard/product-editor";
 import { sellerProfileById, trackRecord } from "@/server/queries";
@@ -24,6 +25,7 @@ export default async function NewProductPage() {
         defaultAddress={last?.handover_address}
         nairaPerRusd={nairaPerRusd}
         rusdDecimals={rusdDecimals}
+        demo={isDemoSeller(seller.id)}
         seller={{ name: profile.name, slug: profile.slug, verified: profile.verified, completedOrders: trackRecord(db, seller.id).completedOrders }}
       />
     </div>

@@ -13,6 +13,7 @@ import { REPORT_LABEL } from "@/lib/orders/feedback";
 import { ProductImage } from "@/components/ui/product-image";
 import { PLATFORM_FEE_RATE } from "@/lib/catalog";
 import { cn } from "@/lib/cn";
+import { isDemoSeller } from "@/lib/demo";
 import { formatNaira, formatRusd } from "@/lib/money";
 import { formatDateTime, formatSpan } from "@/lib/time";
 import { orderById } from "@/server/queries";
@@ -28,6 +29,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   const order = orderById(db, id.toUpperCase());
   if (!seller || !order || order.seller.id !== seller.id) notFound();
 
+  const demoShop = isDemoSeller(seller.id);
   const fee = Math.round(order.amountNaira * PLATFORM_FEE_RATE);
   const steps: Step[] = [
     { label: "Buyer started checkout", at: order.createdAt, tone: "done" },
@@ -204,7 +206,9 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
 
           <Card>
             <CardHeader title="Buyer" />
-            {order.buyerContact ? (
+            {demoShop && order.buyerContact ? (
+              <p className="text-small text-text-2">The buyer left a contact. It&apos;s hidden in the demo shop, because everyone trying the demo shares this account.</p>
+            ) : order.buyerContact ? (
               <div className="flex flex-col gap-3">
                 <p className="mono break-all text-body">{order.buyerContact}</p>
                 <ContactButtons

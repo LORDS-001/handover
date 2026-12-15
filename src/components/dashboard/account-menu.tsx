@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, LogOut, Settings, Store } from "lucide-react";
+import { ChevronDown, Download, LogOut, Settings, Store } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -11,11 +11,29 @@ import { NAV, TABS } from "./nav";
 /** Pages the phone tab bar has no room for; the sidebar shows them on wider screens. */
 const MORE = NAV.flatMap((s) => s.items).filter((i) => !TABS.includes(i) && i.href !== "/dashboard/shop");
 
+/** Chrome and Edge's install prompt (not in the DOM types yet). */
+type InstallPrompt = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
+
 /** Avatar with a chevron menu (design.md §6 Top bar). */
 export function AccountMenu({ name, shopSlug, avatarUrl }: { name: string; shopSlug: string; avatarUrl?: string | null }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  // Offer "Install app" when the browser says it can install Handover (see src/app/manifest.ts).
+  const [install, setInstall] = useState<InstallPrompt | null>(null);
+  useEffect(() => {
+    const onPrompt = (e: Event) => {
+      e.preventDefault();
+      setInstall(e as InstallPrompt);
+    };
+    const onInstalled = () => setInstall(null);
+    window.addEventListener("beforeinstallprompt", onPrompt);
+    window.addEventListener("appinstalled", onInstalled);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onPrompt);
+      window.removeEventListener("appinstalled", onInstalled);
+    };
+  }, []);
   useEffect(() => {
     if (!open) return;
     const onDown = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
@@ -66,6 +84,21 @@ export function AccountMenu({ name, shopSlug, avatarUrl }: { name: string; shopS
               {label}
             </Link>
           ))}
+          {install && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={async () => {
+                setOpen(false);
+                setInstall(null); // A prompt can be shown only once; the browser offers it again later.
+                await install.prompt();
+              }}
+              className="flex h-10 w-full items-center gap-2.5 rounded-[10px] px-3 text-body text-text hover:bg-surface-2"
+            >
+              <Download size={18} strokeWidth={1.75} className="text-text-2" aria-hidden />
+              Install app
+            </button>
+          )}
           <button
             type="button"
             role="menuitem"

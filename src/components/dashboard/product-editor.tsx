@@ -45,6 +45,7 @@ export function ProductEditor({
   seller,
   nairaPerRusd,
   rusdDecimals,
+  demo = false,
 }: {
   initial?: EditableProduct;
   /** The shop's own category, for new products. */
@@ -54,6 +55,8 @@ export function ProductEditor({
   seller: { name: string; slug: string; verified: boolean; completedOrders: number };
   nairaPerRusd: number;
   rusdDecimals: number;
+  /** The shared demo shop: products work by link only. */
+  demo?: boolean;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -67,7 +70,7 @@ export function ProductEditor({
   const [price, setPrice] = useState(initial ? String(initial.priceNaira) : "");
   const [stock, setStock] = useState(initial ? String(initial.stock) : "1");
   const [address, setAddress] = useState(initial ? initial.address : defaultAddress);
-  const [listed, setListed] = useState(!initial?.unlisted);
+  const [listed, setListed] = useState(!demo && !initial?.unlisted);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState<"draft" | "active" | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -325,6 +328,7 @@ export function ProductEditor({
             <input
               type="checkbox"
               checked={listed}
+              disabled={demo}
               onChange={(e) => {
                 setListed(e.target.checked);
                 clearError("photos");
@@ -333,7 +337,11 @@ export function ProductEditor({
             />
             <span>
               <span className="block font-medium">Show on my shop page and in Discover</span>
-              <span className="block text-text-2">Untick for a one-off sale: only people with the link can buy it, and a photo is optional.</span>
+              <span className="block text-text-2">
+                {demo
+                  ? "Not in the demo shop: what you add there works by link only, and a photo is optional."
+                  : "Untick for a one-off sale: only people with the link can buy it, and a photo is optional."}
+              </span>
             </span>
           </label>
         </section>

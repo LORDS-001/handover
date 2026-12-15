@@ -10,6 +10,7 @@ const LINKS = [
   { href: "#how", label: "How it works" },
   { href: "#why", label: "Why not just transfer?" },
   { href: "#who", label: "Who it's for" },
+  { href: "#pricing", label: "Pricing" },
   { href: "#under-the-hood", label: "Under the hood" },
   { href: "#honest", label: "Real vs. simulated" },
   { href: "/discover", label: "Browse shops" },

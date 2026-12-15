@@ -1,10 +1,17 @@
+import { getDb } from "@/lib/db";
+import { isDemoSeller } from "@/lib/demo";
+import { RateLimiter } from "@/lib/rate-limit";
 import { MAX_UPLOAD_BYTES, type UploadKind } from "@/lib/uploads";
 import { ApiError, handler, requireSeller } from "@/server/api";
+import { clientKey } from "@/server/auth";
 import { uploadStore } from "@/server/services";
 
 /** A seller uploads one photo (multipart field "file"; "kind" is product or avatar). */
 export const POST = handler(async (req) => {
   const seller = await requireSeller();
+  if (isDemoSeller(seller.id) && !new RateLimiter(getDb()).take("demo-upload", clientKey(req), 30, 3_600_000)) {
+    throw new ApiError(429, "rate_limited", "That's a lot of photos for the demo shop. Try again in a little while.");
+  }
   const length = Number(req.headers.get("content-length") ?? 0);
   if (length > MAX_UPLOAD_BYTES + 64 * 1024) throw new ApiError(413, "too_large", "Photos must be under 8 MB");
   let form: FormData;
