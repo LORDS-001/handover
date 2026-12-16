@@ -354,4 +354,18 @@ export const fr: Messages = {
     starsOutOf5: "{n} étoiles sur 5",
     verifiedBuyerItem: "Acheteur vérifié · {item}",
   },
+  push: {
+    releasedTitle: "Remise effectuée",
+    releasedBody: "{amount} ont été versés à {seller} pour {item}.",
+    refundedTitle: "Ton argent est revenu",
+    refundedBody: "{amount} pour {item} te sont revenus.",
+    optIn: "Préviens-moi quand c'est versé ou remboursé",
+    optInHint: "Une notification sur ce téléphone, même quand Handover est fermé.",
+    on: "Les notifications sont activées pour cette commande",
+    turnOff: "Désactiver",
+    blocked: "Les notifications sont bloquées pour ce site. Autorise-les dans les réglages de ton navigateur.",
+    iosHint: "Sur iPhone, ajoute d'abord Handover à ton écran d'accueil, puis ouvre-le depuis là.",
+    unsupported: "Ce navigateur ne peut pas afficher de notifications.",
+    failed: "Impossible d'activer les notifications. Réessaie.",
+  },
 };

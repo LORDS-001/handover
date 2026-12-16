@@ -225,4 +225,36 @@ export const migrations: string[] = [
   );
   CREATE INDEX ratings_seller ON ratings(seller_id, created_at DESC);
   `,
+  /* 12: notifications. A seller's notification centre, and Web Push subscriptions: a seller's phones
+         ("seller:SL-...") or a buyer's phone following one order ("order:HO-..."). app_settings keeps
+         the server's own VAPID keys, made on first use. */ `
+  CREATE TABLE notifications (
+    id         TEXT PRIMARY KEY,
+    seller_id  TEXT NOT NULL REFERENCES sellers(id),
+    kind       TEXT NOT NULL CHECK (kind IN ('locked', 'released', 'refunded', 'reported', 'rated', 'cashed_out')),
+    order_id   TEXT,
+    title      TEXT NOT NULL,
+    body       TEXT NOT NULL,
+    url        TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    read_at    INTEGER
+  );
+  CREATE INDEX notifications_seller ON notifications(seller_id, created_at DESC);
+
+  CREATE TABLE push_subscriptions (
+    endpoint   TEXT NOT NULL,
+    owner      TEXT NOT NULL,
+    p256dh     TEXT NOT NULL,
+    auth       TEXT NOT NULL,
+    locale     TEXT NOT NULL DEFAULT 'en',
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (endpoint, owner)
+  );
+  CREATE INDEX push_subscriptions_owner ON push_subscriptions(owner);
+
+  CREATE TABLE app_settings (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+  `,
 ];
