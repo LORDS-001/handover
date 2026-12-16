@@ -20,13 +20,13 @@ const CSP = [
   ...(process.env.APP_URL?.startsWith("https://") ? ["upgrade-insecure-requests"] : []),
 ].join("; ");
 
-/** Sent with every response. The scanner needs the camera; nothing else does. */
+/** Sent with every response. The scanner needs the camera, and "Use my location" needs the location; nothing else does. */
 const SECURITY_HEADERS = [
   { key: "Content-Security-Policy", value: CSP },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(), payment=()" },
+  { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(self), payment=()" },
   // Browsers only honour this over HTTPS, so it's harmless on http://localhost.
   { key: "Strict-Transport-Security", value: "max-age=31536000" },
 ];

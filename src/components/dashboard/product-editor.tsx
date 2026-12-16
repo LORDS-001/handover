@@ -8,6 +8,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ProductCard } from "@/components/ui/product-card";
 import { useToast } from "@/components/ui/toast";
+import { UseLocation } from "@/components/ui/use-location";
 import { CATEGORIES } from "@/lib/catalog";
 import { api, ApiCallError, errorMessage } from "@/lib/client/api";
 import { uploadPhoto } from "@/lib/client/upload";
@@ -313,6 +314,14 @@ export function ProductEditor({
           </div>
           <Input
             label="Handover address"
+            action={
+              <UseLocation
+                onAddress={(a) => {
+                  setAddress(a);
+                  clearError("address");
+                }}
+              />
+            }
             value={address}
             onChange={(e) => {
               setAddress(e.target.value);

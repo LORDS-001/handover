@@ -7,6 +7,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
+import { UseLocation } from "@/components/ui/use-location";
 import { api, ApiCallError, errorMessage } from "@/lib/client/api";
 import { uploadPhoto } from "@/lib/client/upload";
 
@@ -174,7 +175,11 @@ export function SettingsForm({ initial, host }: { initial: SettingsData; host: s
             placeholder="What you sell and how you hand over."
           />
         </div>
-        <Input label="Location" icon={<MapPin size={17} aria-hidden />} value={data.location} onChange={set("location")} maxLength={80} hint="Shown to buyers to plan a meetup." />
+        <Input
+          label="Location"
+          action={<UseLocation detail="area" onAddress={(location) => setData((d) => ({ ...d, location }))} />}
+          icon={<MapPin size={17} aria-hidden />}
+          value={data.location} onChange={set("location")} maxLength={80} hint="Shown to buyers to plan a meetup." />
         <Input
           label="WhatsApp number (optional)"
           icon={<Phone size={17} aria-hidden />}
