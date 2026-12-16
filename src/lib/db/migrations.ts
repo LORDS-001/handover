@@ -257,4 +257,18 @@ export const migrations: string[] = [
     value TEXT NOT NULL
   );
   `,
+
+  /* 13: shop cover photos are uploads too. SQLite can't change a CHECK, so the table is rebuilt. */ `
+  CREATE TABLE uploads_new (
+    name       TEXT PRIMARY KEY,
+    seller_id  TEXT NOT NULL REFERENCES sellers(id),
+    kind       TEXT NOT NULL CHECK (kind IN ('product', 'avatar', 'cover')),
+    bytes      INTEGER NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  INSERT INTO uploads_new (name, seller_id, kind, bytes, created_at) SELECT name, seller_id, kind, bytes, created_at FROM uploads;
+  DROP TABLE uploads;
+  ALTER TABLE uploads_new RENAME TO uploads;
+  CREATE INDEX uploads_seller ON uploads(seller_id, created_at);
+  `,
 ];

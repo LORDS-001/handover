@@ -45,6 +45,8 @@ export interface ProfileInput {
   bio: string;
   location: string;
   avatarUrl: string | null;
+  /** The shop page banner. Left out: unchanged. */
+  coverUrl?: string | null;
   /** WhatsApp / phone for buyers. Empty clears it. */
   phone?: string;
 }
@@ -179,13 +181,19 @@ export class ListingService {
     const location = raw.location.trim().slice(0, 80) || null;
     const phone = raw.phone?.trim() ? normalisePhone(raw.phone) : null;
     if (raw.phone?.trim() && !phone) throw new ListingError("invalid_profile", "Enter a phone number like 0803 123 4567", "phone");
-    const current = this.db.prepare("SELECT avatar_url FROM sellers WHERE id = ?").get(sellerId) as { avatar_url: string | null } | undefined;
+    const current = this.db.prepare("SELECT avatar_url, cover_url FROM sellers WHERE id = ?").get(sellerId) as
+      | { avatar_url: string | null; cover_url: string | null }
+      | undefined;
     if (!current) throw new ListingError("not_found", "Shop not found");
     if (raw.avatarUrl && raw.avatarUrl !== current.avatar_url && !this.ownsUpload(raw.avatarUrl, sellerId)) {
       throw new ListingError("invalid_photo", "That photo couldn't be used. Upload it again.", "avatar");
     }
+    const cover = raw.coverUrl === undefined ? current.cover_url : raw.coverUrl || null;
+    if (cover && cover !== current.cover_url && !this.ownsUpload(cover, sellerId)) {
+      throw new ListingError("invalid_photo", "That cover photo couldn't be used. Upload it again.", "cover");
+    }
     this.db
-      .prepare("UPDATE sellers SET display_name = ?, bio = ?, location = ?, avatar_url = ?, phone = ? WHERE id = ?")
-      .run(name, bio, location, raw.avatarUrl || null, phone, sellerId);
+      .prepare("UPDATE sellers SET display_name = ?, bio = ?, location = ?, avatar_url = ?, cover_url = ?, phone = ? WHERE id = ?")
+      .run(name, bio, location, raw.avatarUrl || null, cover, phone, sellerId);
   }
 }
