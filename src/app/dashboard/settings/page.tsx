@@ -26,6 +26,7 @@ export default async function SettingsPage() {
           phone: profile.phone ? formatPhone(profile.phone) : "",
           email: profile.email,
           avatarUrl: profile.avatarUrl,
+          coverUrl: profile.coverUrl,
         }}
       />
     </div>
