@@ -54,14 +54,15 @@ export function StatCard({
   hint?: string;
 }) {
   return (
-    <div className="flex min-w-[232px] shrink-0 snap-start items-center gap-4 rounded-stat bg-surface-2 p-5 md:min-w-0 md:shrink">
-      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-surface text-text-2 shadow-1 dark:border dark:border-border">
+    // Phones: a compact tile (icon over the number) for a 2-up grid; wider screens: icon beside it.
+    <div className="relative flex min-w-0 flex-col items-start rounded-[20px] bg-surface p-4 shadow-1 md:flex-row md:items-center md:gap-4 md:rounded-stat md:bg-surface-2 md:p-5 md:shadow-none dark:border dark:border-border md:dark:border-0">
+      <span className="absolute right-3 top-3 grid size-8 shrink-0 place-items-center rounded-full bg-surface-2 text-text-2 md:static md:size-10 md:bg-surface md:shadow-1 dark:border dark:border-border">
         <Icon size={20} strokeWidth={1.75} aria-hidden />
       </span>
       <div className="flex min-w-0 flex-col gap-0.5">
-        <span className="truncate text-small text-text-2">{label}</span>
-        <div className="flex items-center gap-2">
-          <span className="num text-[24px] font-bold leading-8 tracking-[-0.02em]">{value}</span>
+        <span className="truncate pr-10 text-small text-text-2 md:pr-0">{label}</span>
+        <div className="flex flex-wrap items-center gap-x-2">
+          <span className="num text-[22px] font-bold leading-8 tracking-[-0.02em] md:text-[24px]">{value}</span>
           {delta !== undefined && delta !== null && <DeltaChip value={delta} goodWhen={goodWhen} />}
         </div>
         {hint && <span className="text-caption text-text-2">{hint}</span>}
@@ -72,7 +73,7 @@ export function StatCard({
 
 export function StatCardSkeleton() {
   return (
-    <div className="flex min-w-[232px] shrink-0 items-center gap-4 rounded-stat bg-surface-2 p-5 md:min-w-0 md:shrink" aria-hidden>
+    <div className="flex min-w-0 flex-col items-start gap-3 rounded-[20px] bg-surface p-4 md:flex-row md:items-center md:gap-4 md:rounded-stat md:bg-surface-2 md:p-5" aria-hidden>
       <span className="skeleton size-10 rounded-full" />
       <div className="flex flex-1 flex-col gap-2">
         <span className="skeleton h-3.5 w-24 rounded-full" />

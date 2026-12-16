@@ -433,3 +433,49 @@
 .app-zoom .min-h-dvh {
   min-height: calc(100dvh / var(--app-zoom));
 }
+
+/*
+ * Phone app (phones and the installed app). The dashboard header is a frosted app bar: a large
+ * title that shrinks into the bar once the page scrolls (components/dashboard/app-bar.tsx).
+ * Outside any layer so it wins over the text-h1 utility; desktop never matches.
+ */
+@media (width < 48rem), (display-mode: standalone) {
+  .app-bar {
+    background: color-mix(in srgb, var(--bg) 84%, transparent);
+    -webkit-backdrop-filter: saturate(1.6) blur(18px);
+    backdrop-filter: saturate(1.6) blur(18px);
+    transition: box-shadow 0.2s ease;
+  }
+  .app-bar[data-scrolled] {
+    box-shadow: 0 1px 0 var(--border);
+  }
+  .app-bar h1 {
+    font-size: 27px;
+    line-height: 33px;
+    letter-spacing: -0.025em;
+    transition:
+      font-size 0.2s ease,
+      line-height 0.2s ease;
+  }
+  .app-bar h1 + p {
+    font-size: 13px;
+    line-height: 19px;
+  }
+  .app-bar[data-scrolled] h1 {
+    font-size: 17px;
+    line-height: 24px;
+    letter-spacing: -0.01em;
+  }
+  .app-bar[data-scrolled] h1 + p {
+    display: none;
+  }
+  /* The chart's legend already names the lines; end labels collide on a narrow screen. */
+  .chart-end-label {
+    display: none;
+  }
+  /* Taps answer like a native app: no grey flash, a slight press instead. */
+  a,
+  button {
+    -webkit-tap-highlight-color: transparent;
+  }
+}

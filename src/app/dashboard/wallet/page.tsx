@@ -80,7 +80,7 @@ export default async function WalletPage() {
         />
       </section>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 [&>*:first-child]:col-span-2 md:[&>*:first-child]:col-span-1">
         <StatCard icon={ArrowDownLeft} label="Released to you" value={formatNaira(w.releasedNaira)} hint="All time" />
         <StatCard icon={Lock} label="Locked now" value={formatNaira(w.lockedNaira)} hint="Released when you scan" />
         <StatCard icon={Receipt} label={`Fees (${PLATFORM_FEE_RATE * 100}%)`} value={formatNaira(w.feesNaira)} hint="Only on completed orders" />
@@ -101,7 +101,8 @@ export default async function WalletPage() {
                   <div className="min-w-0 flex-1">
                     <p className="num text-body font-medium">{formatRusd(p.amount_rusd, rusdDecimals)}</p>
                     <p className="num text-caption text-text-2">
-                      {formatDateTime(p.created_at)} · <span className="mono">{p.id}</span>
+                      {formatDateTime(p.created_at)}
+                      <span className="hidden md:inline"> · <span className="mono">{p.id}</span></span>
                     </p>
                   </div>
                   <span className={cn("rounded-full px-2.5 py-1 text-caption font-medium", PAYOUT_LABEL[p.status].tone)}>
@@ -131,7 +132,8 @@ export default async function WalletPage() {
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-body font-medium">{o.product.title}</p>
                       <p className="num text-caption text-text-2">
-                        {o.completedAt ? formatDateTime(o.completedAt) : ""} · <span className="mono">{o.id}</span>
+                        {o.completedAt ? formatDateTime(o.completedAt) : ""}
+                        <span className="hidden md:inline"> · <span className="mono">{o.id}</span></span>
                       </p>
                     </div>
                     <div className="text-right">

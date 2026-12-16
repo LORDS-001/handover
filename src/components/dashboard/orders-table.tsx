@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, Inbox, ListFilter, Search } from "lucide-react";
+import { Ban, CheckCircle2, ChevronRight, Clock, Download, Inbox, ListFilter, Lock, RotateCcw, Search, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { SourceChip, StatusChip, type Source } from "@/components/ui/chips";
@@ -20,6 +20,17 @@ export interface OrderListItem {
 
 const DATE = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Lagos", day: "numeric", month: "short", year: "numeric" });
 const SHORT_DATE = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Lagos", day: "numeric", month: "short" });
+/** Phone list: one glanceable icon per state, so a row reads before its words do. */
+const STATE_ICON: Record<OrderState, { icon: LucideIcon; tone: string }> = {
+  created: { icon: Clock, tone: "bg-surface-2 text-text-2" },
+  awaiting_payment: { icon: Clock, tone: "bg-warning-soft text-warning" },
+  locked: { icon: Lock, tone: "bg-accent-soft text-accent-ink" },
+  completed: { icon: CheckCircle2, tone: "bg-success-soft text-success" },
+  expired_refunded: { icon: RotateCcw, tone: "bg-surface-2 text-text-2" },
+  cancelled: { icon: Ban, tone: "bg-surface-2 text-text-3" },
+};
+const STATE_TEXT_TONE: Partial<Record<OrderState, string>> = { locked: "text-accent-ink", completed: "text-success", awaiting_payment: "text-warning" };
+
 const FILTERS: (OrderState | "all")[] = ["all", "locked", "awaiting_payment", "completed", "expired_refunded", "cancelled"];
 
 function Checkbox({ checked, onChange, label }: { checked: boolean; onChange: () => void; label: string }) {
@@ -88,11 +99,12 @@ export function OrdersTable({
   return (
     <section
       aria-labelledby="last-orders"
-      className="flex min-w-0 flex-col rounded-card bg-surface p-5 shadow-1 sm:p-6 dark:border dark:border-border"
+      // Phones: no panel around it; the list itself is the white surface. Wider screens: a card.
+      className="flex min-w-0 flex-col md:rounded-card md:bg-surface md:p-6 md:shadow-1 md:dark:border md:dark:border-border"
     >
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-baseline gap-3">
-          <h2 id="last-orders" className="text-h2 font-bold">
+          <h2 id="last-orders" className="text-[19px] font-bold md:text-h2">
             {title}
           </h2>
           {viewAll && (
@@ -101,7 +113,7 @@ export function OrdersTable({
             </Link>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className={cn("items-center gap-2", compact ? "hidden md:flex" : "flex")}>
           <label className="relative">
             <span className="sr-only">Search orders</span>
             <Search size={16} strokeWidth={1.75} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-3" />
@@ -130,7 +142,12 @@ export function OrdersTable({
       </header>
 
       {showFilters && (
-        <div id="order-filters" role="radiogroup" aria-label="Status" className="mt-4 flex flex-wrap gap-1.5">
+        <div
+          id="order-filters"
+          role="radiogroup"
+          aria-label="Status"
+          className="-mx-4 mt-4 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0"
+        >
           {FILTERS.map((f) => (
             <button
               key={f}
@@ -139,8 +156,8 @@ export function OrdersTable({
               aria-checked={filter === f}
               onClick={() => setFilter(f)}
               className={cn(
-                "h-8 rounded-full border px-3 text-caption font-medium transition-colors",
-                filter === f ? "border-transparent bg-ink text-on-ink" : "border-border text-text-2 hover:text-text",
+                "h-8 shrink-0 rounded-full border px-3 text-caption font-medium transition-colors",
+                filter === f ? "border-transparent bg-ink text-on-ink" : "border-border bg-surface text-text-2 hover:text-text md:bg-transparent",
               )}
             >
               {f === "all" ? "All" : STATE_LABEL[f]}
@@ -258,27 +275,32 @@ export function OrdersTable({
             </table>
           </div>
 
-          {/* <768px: stacked cards */}
-          <ul className="mt-4 flex flex-col gap-2 md:hidden">
-            {visible.map((o) => (
-              <li key={o.id}>
-                <Link href={`/dashboard/orders/${o.id}`} className="flex flex-col gap-2 rounded-stat bg-surface-2 p-4 active:scale-[0.99]">
-                <div className="flex items-start justify-between gap-3">
-                  <span className="font-medium">{o.item}</span>
-                  <span className="num whitespace-nowrap font-bold">{formatNaira(o.amountNaira)}</span>
-                </div>
-                <div className="flex flex-wrap items-center gap-2 text-caption text-text-2">
-                  <span className="mono num">{o.id}</span>
-                  <span aria-hidden>·</span>
-                  <span className="num">{DATE.format(o.createdAt)}</span>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <StatusChip state={o.state} />
-                  <SourceChip source={o.source} />
-                </div>
-                </Link>
-              </li>
-            ))}
+          {/* <768px: a grouped list, like a banking app's transactions */}
+          <ul className="mt-3 overflow-hidden rounded-[20px] bg-surface shadow-1 md:hidden dark:border dark:border-border">
+            {visible.map((o) => {
+              const { icon: Icon, tone } = STATE_ICON[o.state];
+              return (
+                <li key={o.id} className="border-t border-border first:border-t-0">
+                  <Link href={`/dashboard/orders/${o.id}`} className="flex items-center gap-3 px-4 py-3.5 transition-colors active:bg-surface-2">
+                    <span className={cn("grid size-10 shrink-0 place-items-center rounded-full", tone)}>
+                      <Icon size={18} strokeWidth={2} aria-hidden />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[15px] font-medium leading-5">{o.item}</span>
+                      <span className="mt-0.5 flex items-center gap-1.5 text-caption text-text-2">
+                        <span className={cn("font-medium", STATE_TEXT_TONE[o.state])}>{STATE_LABEL[o.state]}</span>
+                        <span aria-hidden className="text-text-3">•</span>
+                        <time className="num" dateTime={new Date(o.createdAt).toISOString()}>
+                          {SHORT_DATE.format(o.createdAt)}
+                        </time>
+                      </span>
+                    </span>
+                    <span className="num shrink-0 text-[15px] font-semibold">{formatNaira(o.amountNaira)}</span>
+                    <ChevronRight size={16} className="-mr-1 shrink-0 text-text-3" aria-hidden />
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
         </>
       )}
