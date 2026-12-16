@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, CheckCircle2, ChevronRight, Clock, Download, Inbox, ListFilter, Lock, RotateCcw, Search, type LucideIcon } from "lucide-react";
+import { Ban, CheckCircle2, Clock, Download, Inbox, ListFilter, Lock, RotateCcw, Search, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { SourceChip, StatusChip, type Source } from "@/components/ui/chips";
@@ -52,6 +52,7 @@ export function OrdersTable({
   viewAll = true,
   counts,
   initialFilter = "all",
+  initialQuery = "",
   compact = false,
 }: {
   orders: OrderListItem[];
@@ -60,10 +61,12 @@ export function OrdersTable({
   /** When given, the status filter is always shown with a count per state. */
   counts?: Partial<Record<OrderState | "all", number>>;
   initialFilter?: OrderState | "all";
+  /** From the overview's search box (?q=). */
+  initialQuery?: string;
   /** Overview card: no selection or source columns, so item names have room. */
   compact?: boolean;
 }) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [filter, setFilter] = useState<OrderState | "all">(initialFilter);
   const [showFilters, setShowFilters] = useState(Boolean(counts));
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -103,13 +106,17 @@ export function OrdersTable({
       className="flex min-w-0 flex-col md:rounded-card md:bg-surface md:p-6 md:shadow-1 md:dark:border md:dark:border-border"
     >
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-baseline gap-3">
-          <h2 id="last-orders" className="text-[19px] font-bold md:text-h2">
+        <div className="flex flex-1 items-baseline justify-between gap-3 md:flex-none md:justify-start">
+          <h2 id="last-orders" className="text-[17px] font-semibold md:text-h2 md:font-bold">
             {title}
           </h2>
           {viewAll && (
-            <Link href="/dashboard/orders" className="text-small font-medium text-accent-ink hover:underline underline-offset-4">
-              View all
+            <Link
+              href="/dashboard/orders"
+              className="text-small font-medium text-text-2 hover:text-text md:text-accent-ink md:hover:text-accent-ink md:hover:underline md:underline-offset-4"
+            >
+              <span className="md:hidden">See all</span>
+              <span className="hidden md:inline">View all</span>
             </Link>
           )}
         </div>
@@ -275,28 +282,35 @@ export function OrdersTable({
             </table>
           </div>
 
-          {/* <768px: a grouped list, like a banking app's transactions */}
-          <ul className="mt-3 overflow-hidden rounded-[20px] bg-surface shadow-1 md:hidden dark:border dark:border-border">
+          {/* <768px: one card per order: status icon, item, ID and date, amount and status. */}
+          <ul className="mt-3 flex flex-col gap-2.5 md:hidden">
             {visible.map((o) => {
               const { icon: Icon, tone } = STATE_ICON[o.state];
               return (
-                <li key={o.id} className="border-t border-border first:border-t-0">
-                  <Link href={`/dashboard/orders/${o.id}`} className="flex items-center gap-3 px-4 py-3.5 transition-colors active:bg-surface-2">
-                    <span className={cn("grid size-10 shrink-0 place-items-center rounded-full", tone)}>
-                      <Icon size={18} strokeWidth={2} aria-hidden />
+                <li key={o.id}>
+                  <Link
+                    href={`/dashboard/orders/${o.id}`}
+                    className="flex items-center gap-3 rounded-[20px] bg-surface p-3.5 shadow-1 transition-transform active:scale-[0.99] dark:border dark:border-border"
+                  >
+                    <span className={cn("grid size-11 shrink-0 place-items-center rounded-full", tone)}>
+                      <Icon size={19} strokeWidth={2} aria-hidden />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[15px] font-medium leading-5">{o.item}</span>
-                      <span className="mt-0.5 flex items-center gap-1.5 text-caption text-text-2">
-                        <span className={cn("font-medium", STATE_TEXT_TONE[o.state])}>{STATE_LABEL[o.state]}</span>
+                      <span className="block truncate text-[15px] font-semibold leading-5">{o.item}</span>
+                      <span className="mt-1 flex items-center gap-1.5 text-caption text-text-2">
+                        <span className="mono">{o.id}</span>
                         <span aria-hidden className="text-text-3">•</span>
                         <time className="num" dateTime={new Date(o.createdAt).toISOString()}>
                           {SHORT_DATE.format(o.createdAt)}
                         </time>
                       </span>
                     </span>
-                    <span className="num shrink-0 text-[15px] font-semibold">{formatNaira(o.amountNaira)}</span>
-                    <ChevronRight size={16} className="-mr-1 shrink-0 text-text-3" aria-hidden />
+                    <span className="flex shrink-0 flex-col items-end gap-1">
+                      <span className="num text-[15px] font-semibold leading-5">{formatNaira(o.amountNaira)}</span>
+                      <span className={cn("rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-semibold", STATE_TEXT_TONE[o.state] ?? "text-text-2")}>
+                        {STATE_LABEL[o.state]}
+                      </span>
+                    </span>
                   </Link>
                 </li>
               );

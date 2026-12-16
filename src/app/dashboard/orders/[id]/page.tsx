@@ -1,20 +1,18 @@
-import { Check, Circle, ExternalLink, Flag, MapPin, ReceiptText, ScanLine } from "lucide-react";
+import { Check, Circle, ExternalLink, Flag, ReceiptText, ScanLine } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CountdownRing } from "@/components/buyer/countdown";
+import { OrderSheet } from "@/components/dashboard/order-cards";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { RefundOrder } from "@/components/dashboard/refund-order";
 import { Card, CardHeader } from "@/components/ui/cards";
-import { SourceChip, StatusChip } from "@/components/ui/chips";
-import { ContactButtons } from "@/components/ui/contact-buttons";
-import { CopyButton } from "@/components/ui/copy-button";
 import { Stars } from "@/components/storefront/ratings";
 import { REPORT_LABEL } from "@/lib/orders/feedback";
 import { ProductImage } from "@/components/ui/product-image";
 import { PLATFORM_FEE_RATE } from "@/lib/catalog";
 import { cn } from "@/lib/cn";
 import { isDemoSeller } from "@/lib/demo";
-import { formatNaira, formatRusd } from "@/lib/money";
+import { formatNaira } from "@/lib/money";
 import { formatDateTime, formatSpan } from "@/lib/time";
 import { orderById } from "@/server/queries";
 import { sellerContext } from "@/server/seller";
@@ -78,41 +76,23 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
     <div className="flex flex-col gap-6">
       <PageHeader
         back={{ href: "/dashboard/orders", label: "Orders" }}
-        title={<span className="mono">{order.id}</span>}
+        title="Order details"
         description={order.product.title}
       />
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="flex min-w-0 flex-col gap-6">
-          <Card>
-            <div className="flex flex-wrap items-center gap-4">
-              <div className="photo-frame size-16 shrink-0 overflow-hidden rounded-image bg-surface-2">
-                <ProductImage src={order.product.imageUrl} category={order.product.category} iconSize={22} />
-              </div>
-              <div className="min-w-0 flex-1">
-                <Link href={`/p/${order.product.id}`} className="block truncate text-body font-medium hover:text-accent-ink">
-                  {order.product.title}
-                </Link>
-                <div className="mt-1.5 flex flex-wrap gap-2">
-                  <StatusChip state={order.state} />
-                  <SourceChip source={order.source} />
-                </div>
-                {order.product.address && (
-                  <p className="mt-1.5 flex items-start gap-1 text-caption text-text-2">
-                    <MapPin size={12} className="mt-0.5 shrink-0" aria-hidden />
-                    {order.product.address}
-                  </p>
-                )}
-              </div>
-              <div className="text-right">
-                <p className="num text-h1 font-bold">{formatNaira(order.amountNaira)}</p>
-                <p className="num text-caption text-text-2">{formatRusd(order.amountRusd, rusdDecimals)}</p>
-              </div>
+      {/* Phones: the sheet rises over the product photo. Wider screens: two columns. On phones the
+          columns dissolve (contents) so the handover action can sit right under the sheet. */}
+      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
+          <div className="order-1 flex flex-col">
+            <div className="photo-frame -mb-10 aspect-[16/10] overflow-hidden rounded-[28px] bg-surface-2 md:hidden">
+              <ProductImage src={order.product.imageUrl} category={order.product.category} iconSize={36} />
             </div>
-          </Card>
+            <OrderSheet order={order} now={now} fee={fee} rusdDecimals={rusdDecimals} hideContact={demoShop} />
+          </div>
 
           {order.report && (
-            <div className="flex flex-col gap-1.5 rounded-card border border-warning/40 bg-warning-soft p-4 text-small" role="status">
+            <div className="order-3 flex flex-col gap-1.5 rounded-card border border-warning/40 bg-warning-soft p-4 text-small" role="status">
               <p className="flex items-center gap-2 text-body font-medium">
                 <Flag size={17} className="text-warning" aria-hidden />
                 The buyer reported a problem
@@ -132,7 +112,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           )}
 
           {order.rating && (
-            <Card>
+            <Card className="order-3">
               <CardHeader title="Buyer's rating" />
               <div className="flex flex-col gap-1.5">
                 <Stars value={order.rating.stars} size={18} />
@@ -142,7 +122,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
             </Card>
           )}
 
-          <Card>
+          <Card className="order-3">
             <CardHeader title="Timeline" />
             <ol className="flex flex-col">
               {steps.map((s, i) => (
@@ -166,7 +146,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
             </ol>
           </Card>
 
-          <Card>
+          <Card className="order-3">
             <CardHeader title="Payment" />
             <dl className="flex flex-col gap-2.5 text-body">
               <div className="flex justify-between gap-4">
@@ -185,9 +165,9 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           </Card>
         </div>
 
-        <div className="flex flex-col gap-6">
+        <div className="contents lg:flex lg:flex-col lg:gap-6">
           {locked ? (
-            <Card className="flex flex-col items-center gap-4 text-center">
+            <Card className="order-2 flex flex-col items-center gap-4 text-center">
               <CountdownRing start={order.lockedAt!} end={order.expiresAt!} label="to hand over" size={156} />
               <p className="text-small text-text-2">
                 Meet the buyer, let them check the item, then scan their code. Sending it by rider? The buyer releases the money when it
@@ -204,26 +184,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
             </Card>
           ) : null}
 
-          <Card>
-            <CardHeader title="Buyer" />
-            {demoShop && order.buyerContact ? (
-              <p className="text-small text-text-2">The buyer left a contact. It&apos;s hidden in the demo shop, because everyone trying the demo shares this account.</p>
-            ) : order.buyerContact ? (
-              <div className="flex flex-col gap-3">
-                <p className="mono break-all text-body">{order.buyerContact}</p>
-                <ContactButtons
-                  contact={order.buyerContact}
-                  subject={`Your Handover order ${order.id}`}
-                  message={`Hi, it's about your Handover order ${order.id} for "${order.product.title}". When and where should we meet?`}
-                />
-                <CopyButton value={order.buyerContact} label="Copy contact" copiedMessage="Contact copied" variant="secondary" block />
-              </div>
-            ) : (
-              <p className="text-small text-text-2">The buyer didn&apos;t leave a contact. They&apos;ll reach you through the chat where you shared the link.</p>
-            )}
-          </Card>
-
-          <Card>
+          <Card className="order-3">
             <CardHeader title="Buyer's order page" />
             <p className="mb-3 text-small text-text-2">What the buyer sees. Their code is only on their phone.</p>
             <Link href={`/o/${order.id}`} className="inline-flex items-center gap-1.5 text-small font-medium text-accent-ink hover:underline">
