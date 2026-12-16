@@ -96,6 +96,7 @@ export const id: Messages = {
     orderId: "Pesanan {id}",
     preview: "Pratinjau",
     from: "dari {seller}",
+    steps: { progress: "Progres pesanan", ordered: "Dipesan", paid: "Dibayar", handover: "Serah terima", left: "sisa {time}" },
     arrangeWith: "Atur serah terima dengan {seller}",
     whatsappMessage: "Halo {seller}, ini soal pesanan Handover saya {id} untuk \"{item}\".",
     placed: "Dipesan {date}",

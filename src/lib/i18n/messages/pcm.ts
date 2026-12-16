@@ -96,6 +96,7 @@ export const pcm: Messages = {
     orderId: "Order {id}",
     preview: "Preview",
     from: "from {seller}",
+    steps: { progress: "Order progress", ordered: "Ordered", paid: "Don pay", handover: "Handover", left: "{time} remain" },
     arrangeWith: "Arrange the handover with {seller}",
     whatsappMessage: "Hi {seller}, na about my Handover order {id} for \"{item}\".",
     placed: "You order am {date}",

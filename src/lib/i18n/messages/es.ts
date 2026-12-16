@@ -99,6 +99,7 @@ export const es: Messages = {
     orderId: "Pedido {id}",
     preview: "Vista previa",
     from: "de {seller}",
+    steps: { progress: "Progreso del pedido", ordered: "Pedido", paid: "Pagado", handover: "Entrega", left: "quedan {time}" },
     arrangeWith: "Coordina la entrega con {seller}",
     whatsappMessage: "Hola {seller}, te escribo por mi pedido de Handover {id} de \"{item}\".",
     placed: "Realizado el {date}",
