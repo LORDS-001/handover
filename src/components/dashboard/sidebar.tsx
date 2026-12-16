@@ -154,7 +154,7 @@ function BottomTabsView({ ordersBadge, pathname }: NavProps & { pathname: string
   return (
     <nav
       aria-label="Seller navigation"
-      className="fixed inset-x-[calc(var(--app-gutter)+12px)] bottom-[calc(env(safe-area-inset-bottom)+10px)] z-30 rounded-[26px] border border-border/70 bg-surface/85 shadow-3 backdrop-blur-xl backdrop-saturate-150 md:hidden"
+      className="fixed inset-x-[calc(var(--app-gutter)+14px)] bottom-[calc(env(safe-area-inset-bottom)+12px)] z-30 rounded-full bg-night/95 px-1.5 shadow-[0_18px_40px_-12px_rgb(0_0_0/0.45)] backdrop-blur-xl md:hidden dark:ring-1 dark:ring-white/10"
     >
       <ul className="mx-auto grid max-w-md grid-cols-5">
         {TABS.map(({ href, label, icon: Icon, badge }) => {
@@ -166,22 +166,27 @@ function BottomTabsView({ ordersBadge, pathname }: NavProps & { pathname: string
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "relative flex h-[62px] w-full flex-col items-center justify-center gap-0.5 text-[10.5px] font-semibold tracking-[0.01em] transition-transform active:scale-[0.94]",
-                  active ? "text-text" : "text-text-3",
+                  "relative flex h-[66px] w-full flex-col items-center justify-center gap-1 text-[10.5px] font-medium tracking-[0.01em] transition-[color,transform] active:scale-[0.94]",
+                  active ? "text-white" : "text-white/50",
                 )}
               >
                 {scan ? (
-                  // The thing sellers do at every handover: raised, in the brand green.
-                  <span className="grid size-[52px] -translate-y-3 place-items-center rounded-full bg-accent text-on-accent shadow-[0_10px_24px_-8px_rgb(60_198_138/0.7)] ring-4 ring-bg">
-                    <Icon size={22} strokeWidth={2} aria-hidden />
+                  // The thing sellers do at every handover: the big button in the middle.
+                  <span className="grid size-[52px] place-items-center rounded-full bg-white text-night ring-[3px] ring-accent ring-offset-2 ring-offset-night">
+                    <Icon size={22} strokeWidth={2.2} aria-hidden />
                   </span>
                 ) : (
-                  <span className={cn("grid h-7 w-12 place-items-center rounded-full transition-colors", active && "bg-accent-soft text-accent-ink")}>
-                    <Icon size={20} strokeWidth={active ? 2.1 : 1.75} aria-hidden />
-                  </span>
+                  <>
+                    <Icon size={21} strokeWidth={active ? 2.1 : 1.7} aria-hidden />
+                    <span className="flex items-center gap-1">
+                      {label}
+                    </span>
+                    {/* A green dot under the current tab. */}
+                    <span className={cn("absolute bottom-1.5 size-1 rounded-full bg-accent transition-opacity", active ? "opacity-100" : "opacity-0")} aria-hidden />
+                  </>
                 )}
-                {scan ? <span className="sr-only">{label}</span> : label}
-                {badge && <span className="absolute right-[18%] top-1.5">{ordersBadge}</span>}
+                {scan && <span className="sr-only">{label}</span>}
+                {badge && <span className="absolute right-[14%] top-2">{ordersBadge}</span>}
               </Link>
             </li>
           );
