@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { Geist_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { AppFit } from "@/components/app-fit";
 import { AppWindow } from "@/components/app-window";
 import { ThemeProvider } from "@/components/theme-provider";
 import { ToastProvider } from "@/components/ui/toast";
@@ -47,6 +48,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     // next-themes sets the theme class before first paint, so the server markup differs.
     <html lang="en" className={`${sans.variable} ${mono.variable}`} suppressHydrationWarning>
       <body className="min-h-dvh">
+        <AppFit />
         <ThemeProvider>
           <ToastProvider>{children}</ToastProvider>
         </ThemeProvider>
