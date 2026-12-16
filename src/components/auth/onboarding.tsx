@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { UseLocation } from "@/components/ui/use-location";
 import { CATEGORIES } from "@/lib/catalog";
 import { api, ApiCallError, errorMessage } from "@/lib/client/api";
 import { cn } from "@/lib/cn";
@@ -185,7 +186,7 @@ export function Onboarding({ ownerName, host }: { ownerName?: string | null; hos
         </div>
       </fieldset>
 
-      <Input label="Where are you based? (optional)" placeholder="Yaba, Lagos" value={location} onChange={(e) => setLocation(e.target.value)} hint="Helps buyers plan a meetup." />
+      <Input label="Where are you based? (optional)" action={<UseLocation detail="area" onAddress={setLocation} />} placeholder="Yaba, Lagos" value={location} onChange={(e) => setLocation(e.target.value)} maxLength={80} hint="Helps buyers plan a meetup." />
 
       <Input
         label="WhatsApp number (optional)"

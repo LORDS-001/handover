@@ -6,10 +6,12 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   hint?: string;
   error?: string;
   icon?: ReactNode;
+  /** A small control on the label's line, such as "Use my location". */
+  action?: ReactNode;
 }
 
 /** design.md §6 Inputs: 44px, 12 radius, surface-2, accent focus ring, danger error state. */
-export function Input({ label, hint, error, icon, className, id, ...rest }: InputProps) {
+export function Input({ label, hint, error, icon, action, className, id, ...rest }: InputProps) {
   const autoId = useId();
   const inputId = id ?? autoId;
   const helpId = `${inputId}-help`;
@@ -17,10 +19,18 @@ export function Input({ label, hint, error, icon, className, id, ...rest }: Inpu
 
   return (
     <div className="flex flex-col gap-1.5">
-      {label && (
+      {label && !action && (
         <label htmlFor={inputId} className="text-small font-medium text-text">
           {label}
         </label>
+      )}
+      {label && action && (
+        <div className="flex min-h-5 items-center justify-between gap-3">
+          <label htmlFor={inputId} className="text-small font-medium text-text">
+            {label}
+          </label>
+          {action}
+        </div>
       )}
       <div className="relative">
         {icon && (
