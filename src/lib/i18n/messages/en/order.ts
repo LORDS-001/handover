@@ -3,6 +3,8 @@ export const order = {
   orderId: "Order {id}",
   preview: "Preview",
   from: "from {seller}",
+  /** The four-step tracker on the order page. */
+  steps: { progress: "Order progress", ordered: "Ordered", paid: "Paid", handover: "Handover", left: "{time} left" },
   arrangeWith: "Arrange the handover with {seller}",
   whatsappMessage: "Hi {seller}, it's about my Handover order {id} for \"{item}\".",
   placed: "Placed {date}",
