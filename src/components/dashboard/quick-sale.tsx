@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
+import { UseLocation } from "@/components/ui/use-location";
 import { api, ApiCallError, errorMessage } from "@/lib/client/api";
 import { uploadPhoto } from "@/lib/client/upload";
 import { formatNaira, formatRusd, nairaToRusdUnits } from "@/lib/money";
@@ -221,6 +222,14 @@ export function QuickSale({
       </div>
       <Input
         label="Handover address"
+        action={
+          <UseLocation
+            onAddress={(a) => {
+              setAddress(a);
+              clear("address");
+            }}
+          />
+        }
         value={address}
         onChange={(e) => {
           setAddress(e.target.value);
