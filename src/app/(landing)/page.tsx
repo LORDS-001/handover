@@ -7,6 +7,7 @@ import { HeroStage } from "@/components/landing/hero-stage";
 import { HonestyTabs } from "@/components/landing/honesty-tabs";
 import { LandingNav } from "@/components/landing/landing-nav";
 import { DemoCta } from "@/components/landing/demo-cta";
+import { FeatureGrid } from "@/components/landing/feature-grid";
 import { LiveActivity } from "@/components/landing/live-activity";
 import { LiveStats } from "@/components/landing/live-stats";
 import { PersonaSwitch } from "@/components/landing/persona-switch";
@@ -274,6 +275,43 @@ export default function Landing() {
               />
             </div>
           </FlowTabs>
+        </div>
+      </section>
+
+      {/* ── Features ── */}
+      <section
+        id="features"
+        aria-labelledby="features-title"
+        className="scroll-mt-4 bg-bg px-5 pb-24 sm:px-8 sm:pb-28"
+      >
+        <div className="mx-auto max-w-[1180px]">
+          <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr] lg:items-end">
+            <div>
+              <Eyebrow>Features</Eyebrow>
+              <Display
+                id="features-title"
+                lead="Sell in the chat."
+                point="Get paid at the door."
+                className="mt-4 text-[clamp(34px,5vw,60px)] leading-[1]"
+              />
+            </div>
+            <p className="max-w-[460px] text-[16px] leading-[26px] text-text-2 lg:justify-self-end lg:pb-2">
+              Everything a seller in the DMs needs, from the first message to
+              the money in your wallet. Buyers don&apos;t need an account, and
+              you can open a shop in about a minute.
+            </p>
+          </div>
+          <FeatureGrid holdHours={holdHours} />
+          <div className="mt-10 flex flex-wrap items-center gap-3">
+            <Link href="/signup" className={brandPill}>
+              Open your free shop
+            </Link>
+            <Suspense fallback={null}>
+              <DemoCta className={cn(pill, "border border-text-3/30 text-text hover:bg-surface disabled:opacity-70")}>
+                Try the demo shop
+              </DemoCta>
+            </Suspense>
+          </div>
         </div>
       </section>
 
@@ -586,6 +624,9 @@ export default function Landing() {
               </p>
               <Link href="#how" className="text-text-2 hover:text-text">
                 How it works
+              </Link>
+              <Link href="#features" className="text-text-2 hover:text-text">
+                Features
               </Link>
               <Link href="#who" className="text-text-2 hover:text-text">
                 Who it&apos;s for
