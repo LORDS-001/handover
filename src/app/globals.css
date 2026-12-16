@@ -330,19 +330,22 @@
    */
   :root {
     --app-gutter: 0px;
+    /* Set by AppFit (components/app-fit.tsx) when it zooms a desktop-width phone page. */
+    --app-zoom: 1;
+    --vw: 1vw;
   }
   @media (display-mode: standalone) and (width >= 34rem) {
-    :root {
+    :root:not(.app-zoom) {
       --app-gutter: calc((100vw - 30rem) / 2);
       background: var(--frame);
       /* No desktop scrollbar (the wheel and trackpad still scroll), so 100vw is the window and
          the column and the fixed bars line up exactly. Phone apps don't show one either. */
       scrollbar-width: none;
     }
-    :root::-webkit-scrollbar {
+    :root:not(.app-zoom)::-webkit-scrollbar {
       display: none;
     }
-    body {
+    :root:not(.app-zoom) body {
       max-width: 30rem;
       margin-inline: auto;
       /* Wide artwork stays inside the column; clip (not hidden) keeps sticky headers working. */
@@ -423,4 +426,10 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* AppFit zoom: zoom scales screen-height units too, so full-height areas divide it back out.
+   Outside any layer so it wins over the min-h-dvh utility. */
+.app-zoom .min-h-dvh {
+  min-height: calc(100dvh / var(--app-zoom));
 }
