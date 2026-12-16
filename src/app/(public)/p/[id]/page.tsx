@@ -159,6 +159,24 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
             </div>
           </section>
         )}
+
+        {/* Phones: the price and the buy button float at the bottom while you scroll, like a shop app.
+            Sticky inside the page, so it comes to rest above the footer. */}
+        {!soldOut && (
+          <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+12px)] z-30 mt-8 flex items-center gap-3 rounded-full bg-night py-2 pl-5 pr-2 text-white shadow-[0_18px_40px_-12px_rgb(0_0_0/0.45)] md:hidden dark:ring-1 dark:ring-white/10">
+            <div className="min-w-0 flex-1">
+              <p className="num truncate text-[17px] font-semibold leading-6">{formatNaira(p.priceNaira)}</p>
+              <p className="num truncate text-[11px] text-white/55">≈ {formatRusd(p.priceRusd, rusdDecimals)}</p>
+            </div>
+            <Link
+              href={`/p/${p.id}/checkout`}
+              className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-accent px-5 text-[15px] font-semibold text-on-accent transition-transform active:scale-[0.97]"
+            >
+              <Lock size={17} strokeWidth={2.2} aria-hidden />
+              {t.payWithProtection}
+            </Link>
+          </div>
+        )}
       </div>
     </I18nProvider>
   );

@@ -126,15 +126,15 @@ export function ProductsList({ products }: { products: ProductListRow[] }) {
       ) : (
         <>
         {/* Phones: a grouped list. Tap a row to edit; the round button copies its link. */}
-        <ul className="overflow-hidden rounded-[20px] bg-surface shadow-1 md:hidden dark:border dark:border-border">
+        <ul className="flex flex-col gap-2.5 md:hidden">
           {visible.map((p) => (
-            <li key={p.id} className="flex items-center gap-3 border-t border-border px-3 py-3 first:border-t-0">
+            <li key={p.id} className="flex items-center gap-3 rounded-[20px] bg-surface p-3 shadow-1 dark:border dark:border-border">
               <Link href={`/dashboard/products/${p.id}/edit`} className="flex min-w-0 flex-1 items-center gap-3 transition-opacity active:opacity-70">
                 <span className="photo-frame size-14 shrink-0 overflow-hidden rounded-[14px] bg-surface-2">
                   <ProductImage src={p.imageUrl} category={p.category} iconSize={20} />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[15px] font-medium leading-5">{p.title}</span>
+                  <span className="block truncate text-[15px] font-semibold leading-5">{p.title}</span>
                   <span className="mt-0.5 flex items-center gap-2">
                     <span className="num text-small font-semibold">{formatNaira(p.priceNaira)}</span>
                     <StatusText p={p} />
