@@ -8,6 +8,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 
 const LINKS = [
   { href: "#how", label: "How it works" },
+  { href: "#features", label: "Features" },
   { href: "#why", label: "Why not just transfer?" },
   { href: "#who", label: "Who it's for" },
   { href: "#pricing", label: "Pricing" },
