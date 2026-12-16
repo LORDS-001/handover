@@ -21,6 +21,7 @@ import { buyerKeyFor, MAX_REPORT_NOTE, REPORT_REASONS, type ReportReason } from 
 import { parseCode, paymentHashFor, preimageToCode } from "@/lib/secret";
 import { generateShortCode, sealSecret } from "@/lib/short-code";
 import { CountdownRing } from "./countdown";
+import { BuyerPushOptIn } from "./push-opt-in";
 
 /** Lagos time on server and client alike, so the first render matches. English keeps its 12-hour clock; other languages use their own. */
 const deadlines = new Map<Locale, Intl.DateTimeFormat>();
@@ -285,6 +286,7 @@ export function LockedPanel({
               {m.locked.reportLink}
             </button>
           )}
+          <BuyerPushOptIn orderId={order.id} code={code} />
         </div>
       ) : (
         <div className="flex w-full max-w-sm flex-col gap-3 rounded-card border border-border p-5 text-left">

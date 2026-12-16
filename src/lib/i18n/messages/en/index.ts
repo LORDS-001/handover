@@ -5,6 +5,7 @@ import { order } from "./order";
 import { orderLink } from "./order-link";
 import { ownWallet } from "./own-wallet";
 import { product } from "./product";
+import { push } from "./push";
 import { rating } from "./rating";
 import { receipt } from "./receipt";
 import { storefront } from "./storefront";
@@ -21,6 +22,7 @@ export const en = {
   product,
   receipt,
   storefront,
+  push,
 };
 
 export type Messages = typeof en;

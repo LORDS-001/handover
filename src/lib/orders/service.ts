@@ -40,7 +40,8 @@ export interface OrderRow {
 }
 
 /** Sent after an order changes state (or the buyer reports a problem), for emails. Must not throw or block. */
-export type OrderNotifier = (event: { orderId: string; to: OrderState | "reported"; by: ClosedBy | null }) => void;
+/** "reported": the buyer reported a problem. "rated": the buyer rated the seller for the first time. */
+export type OrderNotifier = (event: { orderId: string; to: OrderState | "reported" | "rated"; by: ClosedBy | null }) => void;
 
 export type OrderErrorCode =
   | "not_found"
@@ -122,7 +123,7 @@ export class OrderService {
     return changed;
   }
 
-  private notify(orderId: string, to: OrderState | "reported", by: ClosedBy | null) {
+  private notify(orderId: string, to: OrderState | "reported" | "rated", by: ClosedBy | null) {
     if (!this.options.notify) return;
     try {
       this.options.notify({ orderId, to, by });
@@ -411,6 +412,12 @@ export class OrderService {
     this.notify(order.id, "reported", "buyer");
   }
 
+  /** Is this the buyer's key for the order (lib/orders/feedback.ts)? For things only the buyer's phone may do. */
+  async isBuyer(orderId: string, key: string) {
+    const order = this.get(orderId);
+    return !!order.buyer_key_hash && isHash256(key.toLowerCase()) && (await buyerKeyHash(key)) === order.buyer_key_hash;
+  }
+
   /** After the handover the buyer rates the seller, proving it's them with their code. They can change the rating later. */
   async rate(input: { orderId: string; code: string; stars: number; comment?: string }) {
     const order = this.get(input.orderId);
@@ -421,12 +428,14 @@ export class OrderService {
     }
     if (!Number.isInteger(input.stars) || input.stars < 1 || input.stars > 5) throw new OrderError("bad_state", "Pick 1 to 5 stars");
     const comment = input.comment?.trim().replace(/\s+/g, " ").slice(0, MAX_RATING_COMMENT) || null;
+    const first = !this.db.prepare("SELECT 1 FROM ratings WHERE order_id = ?").get(order.id);
     this.db
       .prepare(
         `INSERT INTO ratings (order_id, seller_id, stars, comment, created_at) VALUES (?, ?, ?, ?, ?)
          ON CONFLICT (order_id) DO UPDATE SET stars = excluded.stars, comment = excluded.comment, created_at = excluded.created_at`,
       )
       .run(order.id, order.seller_id, input.stars, comment, this.now());
+    if (first) this.notify(order.id, "rated", "buyer");
   }
 
   /** Buyer backs out before paying. */

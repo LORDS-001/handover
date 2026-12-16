@@ -357,4 +357,18 @@ export const sw: Messages = {
     starsOutOf5: "Nyota {n} kati ya 5",
     verifiedBuyerItem: "Mnunuzi aliyethibitishwa · {item}",
   },
+  push: {
+    releasedTitle: "Makabidhiano yamekamilika",
+    releasedBody: "{amount} ziliachiliwa kwa {seller} kwa {item}.",
+    refundedTitle: "Pesa zako zimerudi",
+    refundedBody: "{amount} za {item} zimerudi kwako.",
+    optIn: "Nijulishe zikiachiliwa au kurejeshwa",
+    optInHint: "Arifa kwenye simu hii, hata Handover ikiwa imefungwa.",
+    on: "Arifa zimewashwa kwa oda hii",
+    turnOff: "Zima",
+    blocked: "Arifa zimezuiwa kwa tovuti hii. Ziruhusu kwenye mipangilio ya kivinjari chako.",
+    iosHint: "Kwenye iPhone, ongeza Handover kwenye skrini ya mwanzo kwanza, kisha uifungue kutoka hapo.",
+    unsupported: "Kivinjari hiki hakiwezi kuonyesha arifa.",
+    failed: "Imeshindikana kuwasha arifa. Jaribu tena.",
+  },
 };
