@@ -3,6 +3,22 @@
 /* Dark mode follows the .dark class that next-themes sets on <html>. */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/*
+ * Installed app (home screen or desktop "Install app"): always the phone layout, like a native app,
+ * however wide the window is. The width variants switch off in standalone mode, so every page
+ * keeps the layout it has on a phone. In the browser they work as usual.
+ */
+@custom-variant sm (@media (width >= 40rem) and (not (display-mode: standalone)));
+@custom-variant md (@media (width >= 48rem) and (not (display-mode: standalone)));
+@custom-variant lg (@media (width >= 64rem) and (not (display-mode: standalone)));
+@custom-variant xl (@media (width >= 80rem) and (not (display-mode: standalone)));
+@custom-variant 2xl (@media (width >= 96rem) and (not (display-mode: standalone)));
+@custom-variant max-sm (@media (width < 40rem), (display-mode: standalone));
+@custom-variant max-md (@media (width < 48rem), (display-mode: standalone));
+@custom-variant max-lg (@media (width < 64rem), (display-mode: standalone));
+@custom-variant max-xl (@media (width < 80rem), (display-mode: standalone));
+@custom-variant max-2xl (@media (width < 96rem), (display-mode: standalone));
+
 /* ── Tokens (design.md §2) ─────────────────────────────────────────────── */
 :root {
   --bg: #f3f4f7;
@@ -307,6 +323,38 @@
   /* Body text reads thin on dark backgrounds (design.md §3). */
   .dark body {
     font-weight: 450;
+  }
+  /*
+   * Installed app in a wide window (a computer): the phone layout sits in a phone-width column.
+   * --app-gutter is the space either side, so the fixed tab bar, toasts and panels line up with it.
+   */
+  :root {
+    --app-gutter: 0px;
+  }
+  @media (display-mode: standalone) and (width >= 34rem) {
+    :root {
+      --app-gutter: calc((100vw - 30rem) / 2);
+      background: var(--frame);
+      /* No desktop scrollbar (the wheel and trackpad still scroll), so 100vw is the window and
+         the column and the fixed bars line up exactly. Phone apps don't show one either. */
+      scrollbar-width: none;
+    }
+    :root::-webkit-scrollbar {
+      display: none;
+    }
+    body {
+      max-width: 30rem;
+      margin-inline: auto;
+      /* Wide artwork stays inside the column; clip (not hidden) keeps sticky headers working. */
+      overflow-x: clip;
+      box-shadow: 0 0 0 1px var(--border), 0 12px 48px rgb(0 0 0 / 0.18);
+    }
+  }
+  /* No grey tap flash on controls inside the app, like a native one. */
+  @media (display-mode: standalone) {
+    body {
+      -webkit-tap-highlight-color: transparent;
+    }
   }
   code,
   kbd,
