@@ -244,7 +244,7 @@ export function SalesChart({ series }: { series: Record<RangeKey, RangeSeries> }
               </table>
             </div>
           ) : (
-            <div className="relative h-[260px]">
+            <div className="relative h-[200px] md:h-[260px]">
               {empty && (
                 <div className="absolute inset-0 z-10 grid place-items-center">
                   <p className="flex items-center gap-2 rounded-full bg-surface-2 px-3.5 py-2 text-small text-text-2">
@@ -309,7 +309,7 @@ export function SalesChart({ series }: { series: Record<RangeKey, RangeSeries> }
                       dataKey="released"
                       content={(p) =>
                         p.index === lastIndex && !empty ? (
-                          <text x={Number(p.x) + 10} y={Number(p.y)} dy={releasedOnTop ? -4 : 12} fill="var(--text-2)" fontSize={12} fontWeight={500}>
+                          <text x={Number(p.x) + 10} y={Number(p.y)} dy={releasedOnTop ? -4 : 12} fill="var(--text-2)" fontSize={12} fontWeight={500} className="chart-end-label">
                             Released
                           </text>
                         ) : null
@@ -331,7 +331,7 @@ export function SalesChart({ series }: { series: Record<RangeKey, RangeSeries> }
                       dataKey="locked"
                       content={(p) =>
                         p.index === lastIndex && !empty ? (
-                          <text x={Number(p.x) + 10} y={Number(p.y)} dy={releasedOnTop ? 12 : -4} fill="var(--text-2)" fontSize={12} fontWeight={500}>
+                          <text x={Number(p.x) + 10} y={Number(p.y)} dy={releasedOnTop ? 12 : -4} fill="var(--text-2)" fontSize={12} fontWeight={500} className="chart-end-label">
                             Locked
                           </text>
                         ) : null

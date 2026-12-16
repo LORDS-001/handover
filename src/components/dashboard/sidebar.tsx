@@ -154,33 +154,34 @@ function BottomTabsView({ ordersBadge, pathname }: NavProps & { pathname: string
   return (
     <nav
       aria-label="Seller navigation"
-      className="fixed inset-x-[var(--app-gutter)] bottom-0 z-30 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+      className="fixed inset-x-[calc(var(--app-gutter)+12px)] bottom-[calc(env(safe-area-inset-bottom)+10px)] z-30 rounded-[26px] border border-border/70 bg-surface/85 shadow-3 backdrop-blur-xl backdrop-saturate-150 md:hidden"
     >
       <ul className="mx-auto grid max-w-md grid-cols-5">
         {TABS.map(({ href, label, icon: Icon, badge }) => {
           const active = pathname !== null && isActive(pathname, href);
           const scan = href === "/dashboard/scan";
           return (
-            <li key={href}>
+            <li key={href} className="flex justify-center">
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "relative flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium",
-                  active ? "text-text" : "text-text-2",
+                  "relative flex h-[62px] w-full flex-col items-center justify-center gap-0.5 text-[10.5px] font-semibold tracking-[0.01em] transition-transform active:scale-[0.94]",
+                  active ? "text-text" : "text-text-3",
                 )}
               >
-                <span
-                  className={cn(
-                    "grid place-items-center rounded-full",
-                    scan ? "size-10 bg-ink text-on-ink" : "size-7",
-                  )}
-                >
-                  <Icon size={scan ? 20 : 22} strokeWidth={1.75} aria-hidden />
-                </span>
-                {!scan && label}
-                {scan && <span className="sr-only">{label}</span>}
-                {badge && <span className="absolute right-[22%] top-2">{ordersBadge}</span>}
+                {scan ? (
+                  // The thing sellers do at every handover: raised, in the brand green.
+                  <span className="grid size-[52px] -translate-y-3 place-items-center rounded-full bg-accent text-on-accent shadow-[0_10px_24px_-8px_rgb(60_198_138/0.7)] ring-4 ring-bg">
+                    <Icon size={22} strokeWidth={2} aria-hidden />
+                  </span>
+                ) : (
+                  <span className={cn("grid h-7 w-12 place-items-center rounded-full transition-colors", active && "bg-accent-soft text-accent-ink")}>
+                    <Icon size={20} strokeWidth={active ? 2.1 : 1.75} aria-hidden />
+                  </span>
+                )}
+                {scan ? <span className="sr-only">{label}</span> : label}
+                {badge && <span className="absolute right-[18%] top-1.5">{ordersBadge}</span>}
               </Link>
             </li>
           );
