@@ -31,7 +31,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-4 bottom-20 z-[60] flex flex-col items-end gap-2 md:bottom-6 md:left-auto md:right-6"
+        className="pointer-events-none fixed inset-x-[calc(var(--app-gutter)+1rem)] bottom-20 z-[60] flex flex-col items-end gap-2 md:bottom-6 md:left-auto md:right-6"
       >
         {toasts.map((t) => {
           const Icon = ICON[t.tone];
