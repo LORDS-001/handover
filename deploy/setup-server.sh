@@ -219,7 +219,8 @@ DOMAIN="$(sed -n 's#^APP_URL=https\?://##p' "$ETC/handover.env" | head -1)"
 say "Build"
 cd "$REPO_DIR"
 chown -R "$APP_USER:$APP_USER" "$REPO_DIR"
-sudo -u "$APP_USER" -H bash -c "set -a; . '$ETC/handover.env' || exit 1; set +a; npm ci --include=dev --no-audit --no-fund && node node_modules/next/dist/bin/next build" \
+# The type check needs more than Node's default heap on a 1 GB server; swap covers the rest.
+sudo -u "$APP_USER" -H bash -c "set -a; . '$ETC/handover.env' || exit 1; set +a; npm ci --include=dev --no-audit --no-fund && NODE_OPTIONS=\"\${NODE_OPTIONS:---max-old-space-size=2048}\" node node_modules/next/dist/bin/next build" \
   || die "build failed (see above)"
 
 cat > /etc/systemd/system/handover.service <<UNIT
