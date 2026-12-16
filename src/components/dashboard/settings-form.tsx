@@ -72,7 +72,7 @@ export function SettingsForm({ initial, host }: { initial: SettingsData; host: s
         <h2 className="text-h2 font-bold">Shop profile</h2>
         <div className="flex flex-wrap items-center gap-4">
           <Avatar name={data.name || "?"} src={data.avatarUrl} size="lg" />
-          <div className="min-w-0 flex-1 text-small text-text-2">
+          <div className="min-w-[10rem] flex-1 text-small text-text-2">
             <p className="font-medium text-text">Shop photo</p>
             <p>{data.avatarUrl ? "Buyers see this on your shop and items." : "Your initials are used until you add one."}</p>
           </div>

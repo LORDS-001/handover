@@ -8,7 +8,18 @@ export async function DemoBanner() {
   const seller = await currentSeller();
   if (!seller || !isDemoSeller(seller.id)) return null;
   return (
-    <div className="mb-6 flex flex-col gap-3 rounded-card bg-accent-soft px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+    <>
+    {/* Phones: one slim line, so the first screen is the shop, not the notice. */}
+    <div className="mb-1 flex items-center gap-2 rounded-full bg-accent-soft py-1.5 pl-3 pr-1.5 text-small md:hidden">
+      <Store size={15} className="shrink-0 text-accent-ink" aria-hidden />
+      <span className="min-w-0 flex-1 truncate text-text">
+        You&apos;re in the <strong className="font-semibold">demo shop</strong>
+      </span>
+      <Link href="/signup" className="shrink-0 rounded-full bg-accent px-3 py-1 text-caption font-semibold text-on-accent active:scale-[0.97]">
+        Get your own
+      </Link>
+    </div>
+    <div className="mb-6 hidden flex-col gap-3 rounded-card bg-accent-soft px-4 py-3 sm:flex-row sm:items-center sm:justify-between md:flex">
       <p className="flex items-start gap-2.5 text-small text-text">
         <Store size={18} className="mt-0.5 shrink-0 text-accent-ink" aria-hidden />
         <span>
@@ -24,5 +35,6 @@ export async function DemoBanner() {
         Create your own shop
       </Link>
     </div>
+    </>
   );
 }

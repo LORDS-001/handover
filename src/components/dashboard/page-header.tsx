@@ -6,6 +6,7 @@ import { formatDate } from "@/lib/time";
 import { sellerContext } from "@/server/seller";
 import { coreServices } from "@/server/services";
 import { AccountMenu } from "./account-menu";
+import { AppBar } from "./app-bar";
 import { NotificationBell } from "./notification-bell";
 
 /** Date pill, notifications bell and account menu (shared by every dashboard page). */
@@ -25,7 +26,7 @@ export async function TopBarActions() {
 
 export function TopBar({ children }: { children: ReactNode }) {
   return (
-    <header className="flex items-start justify-between gap-4">
+    <AppBar>
       <div className="min-w-0 flex-1 self-center">{children}</div>
       <div className="flex shrink-0 items-center gap-2">
         <Suspense fallback={<span className="skeleton size-11 rounded-full" aria-hidden />}>
@@ -33,7 +34,7 @@ export function TopBar({ children }: { children: ReactNode }) {
         </Suspense>
         <ThemeToggle className="hidden sm:inline-flex" />
       </div>
-    </header>
+    </AppBar>
   );
 }
 
@@ -50,7 +51,8 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-4">
+    // No box on phones (contents), so the sticky app bar spans the whole page, not just this header.
+    <div className="contents md:flex md:flex-col md:gap-4">
       <TopBar>
         <div className="min-w-0">
           {back && (

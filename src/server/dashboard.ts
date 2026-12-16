@@ -54,6 +54,21 @@ export function attentionCounts(db: DB, sellerId: string) {
   return { awaitingHandover: row.awaitingHandover ?? 0, awaitingPayment: row.awaitingPayment ?? 0 };
 }
 
+/** The phone money card: what's locked at handovers now, and what was released (30 days, all time). */
+export function moneySummary(db: DB, sellerId: string, now: number) {
+  const row = db
+    .prepare(
+      `SELECT
+         COALESCE(SUM(CASE WHEN state = 'locked' THEN amount_naira END), 0) AS locked,
+         COALESCE(SUM(state = 'locked'), 0) AS waiting,
+         COALESCE(SUM(CASE WHEN state = 'completed' AND completed_at >= ? THEN amount_naira END), 0) AS released30,
+         COALESCE(SUM(CASE WHEN state = 'completed' THEN amount_naira END), 0) AS releasedAll
+       FROM orders WHERE seller_id = ?`,
+    )
+    .get(now - 30 * DAY, sellerId) as { locked: number; waiting: number; released30: number; releasedAll: number };
+  return row;
+}
+
 function windowCount(db: DB, sql: string, sellerId: string, now: number): Stat {
   const stmt = db.prepare(sql);
   const cur = (stmt.get(sellerId, now - 30 * DAY, now) as { n: number }).n;
