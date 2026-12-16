@@ -1,5 +1,5 @@
 /** Sends one photo to the server, which resizes it and strips location data. */
-export async function uploadPhoto(file: File, kind: "product" | "avatar"): Promise<string> {
+export async function uploadPhoto(file: File, kind: "product" | "avatar" | "cover"): Promise<string> {
   const form = new FormData();
   form.append("file", file);
   form.append("kind", kind);

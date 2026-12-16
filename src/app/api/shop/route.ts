@@ -8,6 +8,7 @@ const Body = z.object({
   bio: z.string().max(600).default(""),
   location: z.string().max(160).default(""),
   avatarUrl: z.string().max(200).nullable(),
+  coverUrl: z.string().max(200).nullable().optional(),
   phone: z.string().max(40).default(""),
 });
 
