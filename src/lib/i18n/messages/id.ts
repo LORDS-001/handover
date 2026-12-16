@@ -349,4 +349,18 @@ export const id: Messages = {
     starsOutOf5: "{n} dari 5 bintang",
     verifiedBuyerItem: "Pembeli terverifikasi · {item}",
   },
+  push: {
+    releasedTitle: "Serah terima selesai",
+    releasedBody: "{amount} sudah dicairkan ke {seller} untuk {item}.",
+    refundedTitle: "Uangmu sudah kembali",
+    refundedBody: "{amount} untuk {item} sudah kembali ke kamu.",
+    optIn: "Kabari saya saat dicairkan atau dikembalikan",
+    optInHint: "Notifikasi di HP ini, walaupun Handover ditutup.",
+    on: "Notifikasi aktif untuk pesanan ini",
+    turnOff: "Matikan",
+    blocked: "Notifikasi diblokir untuk situs ini. Izinkan di pengaturan browser kamu.",
+    iosHint: "Di iPhone, tambahkan Handover ke layar utama dulu, lalu buka dari sana.",
+    unsupported: "Browser ini tidak bisa menampilkan notifikasi.",
+    failed: "Gagal menyalakan notifikasi. Coba lagi.",
+  },
 };

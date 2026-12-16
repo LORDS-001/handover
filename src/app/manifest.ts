@@ -3,7 +3,8 @@ import type { MetadataRoute } from "next";
 /**
  * Lets sellers add Handover to their home screen and open it like an app, straight into the
  * dashboard, with long-press shortcuts to the two things they do at a handover.
- * No service worker: every page needs the network anyway (payments are live).
+ * The service worker (public/sw.js) only shows phone alerts; it caches nothing, because every
+ * page needs the network anyway (payments are live).
  */
 export default function manifest(): MetadataRoute.Manifest {
   return {
