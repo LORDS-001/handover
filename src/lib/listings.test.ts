@@ -129,4 +129,18 @@ describe("ListingService", () => {
     expect(code(() => svc.updateProfile("SL-A", { name: "X", bio: "", location: "", avatarUrl: null }))).toBe("invalid_profile");
     expect(code(() => svc.updateProfile("SL-A", { name: "Ada", bio: "", location: "", avatarUrl: theirs.url }))).toBe("invalid_photo");
   });
+
+  it("sets, keeps and clears the shop cover, only with the seller's own upload", async () => {
+    const mine = await store.save("SL-A", "cover", await png());
+    const theirs = await store.save("SL-B", "cover", await png());
+    const cover = () => (db.prepare("SELECT cover_url FROM sellers WHERE id = 'SL-A'").get() as { cover_url: string | null }).cover_url;
+    const base = { name: "Ada", bio: "", location: "", avatarUrl: null };
+    svc.updateProfile("SL-A", { ...base, coverUrl: mine.url });
+    expect(cover()).toBe(mine.url);
+    svc.updateProfile("SL-A", base); // left out: unchanged
+    expect(cover()).toBe(mine.url);
+    expect(code(() => svc.updateProfile("SL-A", { ...base, coverUrl: theirs.url }))).toBe("invalid_photo");
+    svc.updateProfile("SL-A", { ...base, coverUrl: null });
+    expect(cover()).toBeNull();
+  });
 });

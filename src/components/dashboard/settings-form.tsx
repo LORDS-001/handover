@@ -1,6 +1,6 @@
 "use client";
 
-import { AtSign, Camera, MapPin, Phone, Store } from "lucide-react";
+import { AtSign, Camera, ImagePlus, MapPin, Phone, Store } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { Avatar } from "@/components/ui/avatar";
@@ -18,6 +18,7 @@ export interface SettingsData {
   phone: string;
   email: string;
   avatarUrl: string | null;
+  coverUrl: string | null;
 }
 
 /** Shop profile: name, photo, about, location. */
@@ -25,10 +26,12 @@ export function SettingsForm({ initial, host }: { initial: SettingsData; host: s
   const toast = useToast();
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
+  const coverRef = useRef<HTMLInputElement>(null);
   const [saved, setSaved] = useState(initial);
   const [data, setData] = useState(initial);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [coverUploading, setCoverUploading] = useState(false);
   const [nameError, setNameError] = useState<string>();
   const [phoneError, setPhoneError] = useState<string>();
   const set = (k: keyof SettingsData) => (e: { target: { value: string } }) => setData((d) => ({ ...d, [k]: e.target.value }));
@@ -39,7 +42,7 @@ export function SettingsForm({ initial, host }: { initial: SettingsData; host: s
     if (data.name.trim().length < 2) return setNameError("Give your shop a name");
     setSaving(true);
     try {
-      await api("/api/shop", { name: data.name, bio: data.bio, location: data.location, avatarUrl: data.avatarUrl, phone: data.phone }, { method: "PATCH" });
+      await api("/api/shop", { name: data.name, bio: data.bio, location: data.location, avatarUrl: data.avatarUrl, coverUrl: data.coverUrl, phone: data.phone }, { method: "PATCH" });
       setSaved(data);
       toast("Shop details saved");
       router.refresh();
@@ -52,17 +55,18 @@ export function SettingsForm({ initial, host }: { initial: SettingsData; host: s
     }
   };
 
-  const pickPhoto = async (file: File | undefined) => {
+  const pick = async (file: File | undefined, kind: "avatar" | "cover") => {
     if (!file) return;
     if (!file.type.startsWith("image/") || file.size > 8 * 1024 * 1024) return toast("Choose a photo under 8 MB", "error");
-    setUploading(true);
+    const busy = kind === "avatar" ? setUploading : setCoverUploading;
+    busy(true);
     try {
-      const url = await uploadPhoto(file, "avatar");
-      setData((d) => ({ ...d, avatarUrl: url }));
+      const url = await uploadPhoto(file, kind);
+      setData((d) => ({ ...d, [kind === "avatar" ? "avatarUrl" : "coverUrl"]: url }));
     } catch (err) {
       toast(errorMessage(err), "error");
     } finally {
-      setUploading(false);
+      busy(false);
     }
   };
 
@@ -70,8 +74,55 @@ export function SettingsForm({ initial, host }: { initial: SettingsData; host: s
     <form onSubmit={submit} className="flex max-w-2xl flex-col gap-6">
       <section className="flex flex-col gap-5 rounded-card bg-surface p-5 shadow-1 sm:p-6 dark:border dark:border-border">
         <h2 className="text-h2 font-bold">Shop profile</h2>
-        <div className="flex flex-wrap items-center gap-4">
-          <Avatar name={data.name || "?"} src={data.avatarUrl} size="lg" />
+
+        {/* Cover: the banner across the top of the shop page, previewed with the shop photo over it. */}
+        <div className="flex flex-col gap-3">
+          <div className="relative">
+            <div className="h-32 overflow-hidden rounded-[18px] bg-gradient-to-br from-accent-soft via-surface-2 to-warning-soft sm:h-40">
+              {data.coverUrl && (
+                // eslint-disable-next-line @next/next/no-img-element -- seller upload
+                <img src={data.coverUrl} alt="Shop cover" className="size-full object-cover" />
+              )}
+            </div>
+            <Avatar name={data.name || "?"} src={data.avatarUrl} size="lg" className="absolute -bottom-6 left-4 ring-4 ring-surface" />
+          </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3 pl-24">
+            <div className="min-w-[10rem] flex-1 text-small text-text-2">
+              <p className="font-medium text-text">Cover photo</p>
+              <p>{data.coverUrl ? "Across the top of your shop page." : "A wide photo of your stall, your stock or your brand."}</p>
+            </div>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                loading={coverUploading}
+                onClick={() => coverRef.current?.click()}
+                icon={<ImagePlus size={16} aria-hidden />}
+              >
+                {data.coverUrl ? "Change" : "Add cover"}
+              </Button>
+              {data.coverUrl && (
+                <Button type="button" variant="ghost" onClick={() => setData((d) => ({ ...d, coverUrl: null }))}>
+                  Remove
+                </Button>
+              )}
+            </div>
+            <input
+              ref={coverRef}
+              type="file"
+              accept="image/*"
+              aria-label="Choose a cover photo"
+              className="sr-only"
+              tabIndex={-1}
+              onChange={(e) => {
+                pick(e.target.files?.[0], "cover");
+                e.target.value = "";
+              }}
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-4 border-t border-border pt-5">
           <div className="min-w-[10rem] flex-1 text-small text-text-2">
             <p className="font-medium text-text">Shop photo</p>
             <p>{data.avatarUrl ? "Buyers see this on your shop and items." : "Your initials are used until you add one."}</p>
@@ -94,7 +145,7 @@ export function SettingsForm({ initial, host }: { initial: SettingsData; host: s
             className="sr-only"
             tabIndex={-1}
             onChange={(e) => {
-              pickPhoto(e.target.files?.[0]);
+              pick(e.target.files?.[0], "avatar");
               e.target.value = "";
             }}
           />

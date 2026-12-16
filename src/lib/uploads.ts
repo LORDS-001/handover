@@ -15,7 +15,7 @@ const FORMATS = new Set(["jpeg", "png", "webp", "gif", "heif", "avif", "tiff"]);
 export const UPLOAD_NAME_RE = /^[a-f0-9]{32}\.webp$/;
 export const UPLOAD_URL_RE = /^\/uploads\/([a-f0-9]{32}\.webp)$/;
 
-export type UploadKind = "product" | "avatar";
+export type UploadKind = "product" | "avatar" | "cover";
 
 export class UploadError extends Error {
   constructor(message: string) {
@@ -37,7 +37,10 @@ export async function processImage(input: Buffer, kind: UploadKind): Promise<Buf
   const sized =
     kind === "avatar"
       ? img.resize({ width: 400, height: 400, fit: "cover" })
-      : img.resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true });
+      : kind === "cover"
+        ? // The shop banner: wide, cropped from the middle.
+          img.resize({ width: 1600, height: 560, fit: "cover", position: "attention" })
+        : img.resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true });
   return sized.webp({ quality: 82 }).toBuffer();
 }
 
