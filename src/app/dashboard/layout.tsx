@@ -31,9 +31,9 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-dvh bg-bg md:p-4 xl:p-6">
       {/* The "app window" (design.md §4: 24 radius). */}
-      <div className="flex min-h-dvh overflow-hidden bg-surface md:min-h-[calc(100dvh-2rem)] md:rounded-window md:shadow-2 xl:min-h-[calc(100dvh-3rem)] dark:md:border dark:md:border-border">
+      <div className="flex min-h-dvh bg-bg md:min-h-[calc(100dvh-2rem)] md:overflow-hidden md:bg-surface md:rounded-window md:shadow-2 xl:min-h-[calc(100dvh-3rem)] dark:md:border dark:md:border-border">
         <Sidebar ordersBadge={badge} />
-        <main id="main" className="min-w-0 flex-1 px-4 pb-28 pt-6 md:px-8 md:pb-8 md:pt-7">
+        <main id="main" className="min-w-0 flex-1 px-4 pb-32 pt-2 md:px-8 md:pb-8 md:pt-7">
           <Suspense fallback={null}>
             <DemoBanner />
           </Suspense>
