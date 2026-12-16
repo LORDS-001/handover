@@ -138,7 +138,7 @@ export function NotificationBell({ initialUnread }: { initialUnread: number }) {
         <div
           role="dialog"
           aria-label="Notifications"
-          className="fixed inset-x-[calc(var(--app-gutter)+0.75rem)] top-16 z-40 flex max-h-[min(560px,calc(100dvh-5rem))] animate-rise flex-col rounded-[14px] border border-border bg-surface shadow-3 sm:absolute sm:inset-x-auto sm:right-0 sm:top-[calc(100%+8px)] sm:w-96"
+          className="fixed inset-x-[calc(var(--app-gutter)+0.75rem)] top-16 z-40 flex max-h-[min(560px,calc(100dvh/var(--app-zoom)_-_5rem))] animate-rise flex-col rounded-[14px] border border-border bg-surface shadow-3 sm:absolute sm:inset-x-auto sm:right-0 sm:top-[calc(100%+8px)] sm:w-96"
         >
           <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
             <p className="text-body font-semibold">Notifications</p>
