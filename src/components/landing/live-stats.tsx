@@ -42,7 +42,7 @@ export async function LiveStats() {
         {stats.map((s) => (
           <div key={s.label} className="flex flex-col-reverse gap-1">
             <dt className="text-small text-white/65">{s.label}</dt>
-            <dd className="num font-display text-[clamp(30px,3.6vw,44px)] leading-none tracking-[-0.03em]">{s.value}</dd>
+            <dd className="num font-display text-[clamp(30px,calc(var(--vw)*3.6),44px)] leading-none tracking-[-0.03em]">{s.value}</dd>
           </div>
         ))}
       </dl>

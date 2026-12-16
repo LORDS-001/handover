@@ -220,7 +220,7 @@ export default function Landing() {
               as="h1"
               lead="Locked on Fiber."
               point="Released at Handover."
-              className="mt-5 text-[clamp(42px,5.7vw,82px)] leading-[1]"
+              className="mt-5 text-[clamp(42px,calc(var(--vw)*5.7),82px)] leading-[1]"
             />
             <p className="mt-5 max-w-[540px] text-[15px] leading-[24px] text-[#4a4f5a] sm:text-[16px] sm:leading-[26px] dark:text-[#b9bfca]">
               A social marketplace where the buyer&apos;s payment locks on Fiber
@@ -271,7 +271,7 @@ export default function Landing() {
                 id="how-title"
                 lead="Payment Locks on Fiber."
                 point="Releases Only at Handover."
-                className="mt-4 text-[clamp(34px,5vw,60px)] leading-[1]"
+                className="mt-4 text-[clamp(34px,calc(var(--vw)*5),60px)] leading-[1]"
               />
             </div>
           </FlowTabs>
@@ -292,7 +292,7 @@ export default function Landing() {
                 id="features-title"
                 lead="Sell in the chat."
                 point="Get paid at the door."
-                className="mt-4 text-[clamp(34px,5vw,60px)] leading-[1]"
+                className="mt-4 text-[clamp(34px,calc(var(--vw)*5),60px)] leading-[1]"
               />
             </div>
             <p className="max-w-[460px] text-[16px] leading-[26px] text-text-2 lg:justify-self-end lg:pb-2">
@@ -329,7 +329,7 @@ export default function Landing() {
                 id="why-title"
                 lead="Three ways to pay"
                 point="a stranger on Instagram."
-                className="mt-4 text-[clamp(34px,5vw,60px)] leading-[1]"
+                className="mt-4 text-[clamp(34px,calc(var(--vw)*5),60px)] leading-[1]"
               />
             </div>
             <p className="max-w-[460px] text-[16px] leading-[26px] text-text-2 lg:justify-self-end lg:pb-2">
@@ -429,7 +429,7 @@ export default function Landing() {
                 id="who-title"
                 lead="Built for people who"
                 point="sell in the DMs."
-                className="mt-4 text-[clamp(34px,5vw,60px)] leading-[1]"
+                className="mt-4 text-[clamp(34px,calc(var(--vw)*5),60px)] leading-[1]"
               />
             </div>
           </PersonaSwitch>
@@ -450,7 +450,7 @@ export default function Landing() {
                 id="pricing-title"
                 lead="No monthly fee."
                 point={`${feePercent} when you get paid.`}
-                className="mt-4 text-[clamp(34px,5vw,60px)] leading-[1]"
+                className="mt-4 text-[clamp(34px,calc(var(--vw)*5),60px)] leading-[1]"
               />
             </div>
             <p className="max-w-[460px] text-[16px] leading-[26px] text-text-2 lg:justify-self-end lg:pb-2">
@@ -487,7 +487,7 @@ export default function Landing() {
               <Eyebrow className="text-white/60">Under the hood</Eyebrow>
               <h2
                 id="hood-title"
-                className="mt-4 font-display text-[clamp(34px,5vw,60px)] font-normal leading-[1] tracking-[-0.045em] text-balance"
+                className="mt-4 font-display text-[clamp(34px,calc(var(--vw)*5),60px)] font-normal leading-[1] tracking-[-0.045em] text-balance"
               >
                 <span className="block text-white/60">
                   The lock isn&apos;t a promise.
@@ -540,7 +540,7 @@ export default function Landing() {
               id="honest-title"
               lead="What works today,"
               point="and what doesn't yet."
-              className="text-[clamp(32px,4.2vw,52px)] leading-[1.02]"
+              className="text-[clamp(32px,calc(var(--vw)*4.2),52px)] leading-[1.02]"
             />
             <p className="text-[16px] leading-[26px] text-text-2">
               Handover is a testnet MVP. Here is exactly which parts are real
@@ -576,7 +576,7 @@ export default function Landing() {
             id="cta-title"
             lead="Your next sale,"
             point="paid at the handover."
-            className="mx-auto mt-5 max-w-[900px] text-[clamp(38px,6.4vw,80px)] leading-[0.98]"
+            className="mx-auto mt-5 max-w-[900px] text-[clamp(38px,calc(var(--vw)*6.4),80px)] leading-[0.98]"
           />
           <p className="mx-auto mt-6 max-w-[480px] text-[16px] leading-[26px] text-text-2">
             Set up your shop in about a minute and share the link wherever your
