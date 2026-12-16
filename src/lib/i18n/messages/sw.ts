@@ -99,6 +99,7 @@ export const sw: Messages = {
     orderId: "Oda {id}",
     preview: "Onyesho",
     from: "kutoka kwa {seller}",
+    steps: { progress: "Hatua za oda", ordered: "Imeagizwa", paid: "Imelipwa", handover: "Makabidhiano", left: "zimebaki {time}" },
     arrangeWith: "Panga makabidhiano na {seller}",
     whatsappMessage: "Habari {seller}, ni kuhusu oda yangu ya Handover {id} ya \"{item}\".",
     placed: "Iliwekwa {date}",

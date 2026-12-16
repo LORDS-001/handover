@@ -15,6 +15,7 @@ import { formatNaira } from "@/lib/money";
 import type { BuyerOrderView } from "@/lib/orders/buyer-view";
 import type { OrderState } from "@/lib/orders/state";
 import { formatDateTimeIn, formatSpan } from "@/lib/time";
+import { HandoverProgress } from "@/components/dashboard/handover-progress";
 import { formatDuration, useNow } from "./countdown";
 import { LockedPanel } from "./locked-panel";
 import { OwnWalletPay } from "./own-wallet-pay";
@@ -32,22 +33,38 @@ function Shell({ children }: { children: ReactNode }) {
   return <section className="rounded-window bg-surface p-6 shadow-1 sm:p-8 dark:border dark:border-border">{children}</section>;
 }
 
-function ItemRow({ order }: { order: BuyerOrderData }) {
+/**
+ * The order at a glance on a dark card: the item, the amount and the four steps (ordered, paid,
+ * handover, released), the same tracker the seller sees.
+ */
+function OrderCard({ order, now }: { order: BuyerOrderData; now: number | null }) {
   const { m } = useI18n();
+  const st = m.common.states;
   return (
-    <Link
-      href={`/p/${order.product.id}`}
-      className="flex items-center gap-4 rounded-card bg-surface p-4 shadow-1 transition-colors hover:bg-surface-2 dark:border dark:border-border"
-    >
-      <div className="photo-frame size-14 shrink-0 overflow-hidden rounded-image bg-surface-2">
-        <ProductImage src={order.product.imageUrl} category={order.product.category} iconSize={20} />
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-body font-medium">{order.product.title}</p>
-        <p className="text-small text-text-2">{fmt(m.order.from, { seller: order.seller.name })}</p>
-      </div>
-      <p className="num text-body font-bold">{formatNaira(order.amountNaira)}</p>
-    </Link>
+    <section aria-label={fmt(m.order.orderId, { id: order.id })} className="rounded-[26px] bg-night p-4 text-white shadow-3 sm:p-5 dark:ring-1 dark:ring-white/10">
+      <Link href={`/p/${order.product.id}`} className="flex items-center gap-3 rounded-[18px] transition-opacity active:opacity-80">
+        <span className="photo-frame size-12 shrink-0 overflow-hidden rounded-[14px] bg-white/10">
+          <ProductImage src={order.product.imageUrl} category={order.product.category} iconSize={18} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="mono block truncate text-caption text-white/55">{fmt(m.order.orderId, { id: order.id })}</span>
+          <span className="block truncate text-[15px] font-semibold leading-5">{order.product.title}</span>
+          <span className="block truncate text-caption text-white/55">{fmt(m.order.from, { seller: order.seller.name })}</span>
+        </span>
+        <span className="num shrink-0 text-[17px] font-semibold">{formatNaira(order.amountNaira)}</span>
+      </Link>
+      <div className="mt-4 border-t border-night-line" />
+      <HandoverProgress
+        state={order.state}
+        lockedAt={order.lockedAt}
+        // Until the clock is known (after hydration), no "time left" bubble.
+        expiresAt={now === null ? null : order.expiresAt}
+        now={now ?? 0}
+        tone="night"
+        labels={{ ...m.order.steps, released: st.completed, refunded: st.expired_refunded, cancelled: st.cancelled }}
+        className="mt-1"
+      />
+    </section>
   );
 }
 
@@ -343,12 +360,13 @@ export function BuyerOrder({
 
   return (
     <div className="mx-auto flex w-full max-w-lg flex-col gap-4">
-      <div className="flex items-center justify-between gap-3">
-        <p className="mono text-small text-text-2">{fmt(m.order.orderId, { id: order.id })}</p>
-        {preview && <PreviewBadge label={m.order.preview} />}
-      </div>
+      {preview && (
+        <div className="flex justify-end">
+          <PreviewBadge label={m.order.preview} />
+        </div>
+      )}
+      <OrderCard order={order} now={now} />
       {body}
-      <ItemRow order={order} />
       {s.phone && order.state === "awaiting_payment" && (
         <div className="flex flex-col items-center gap-2 rounded-card border border-border p-4 text-center">
           <p className="text-small font-medium">{fmt(m.order.arrangeWith, { seller: s.name })}</p>

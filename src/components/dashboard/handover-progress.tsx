@@ -11,25 +11,48 @@ interface Step {
 }
 
 /** The four moments of an order: ordered, paid (locked), handover, released (or how it ended instead). */
-export function handoverSteps(state: OrderState, paid: boolean): Step[] {
-  const ordered: Step = { label: "Ordered", status: "done", icon: Check };
+export interface StepLabels {
+  progress: string;
+  ordered: string;
+  paid: string;
+  handover: string;
+  released: string;
+  refunded: string;
+  cancelled: string;
+  /** "{time} left" */
+  left: string;
+}
+
+const EN: StepLabels = {
+  progress: "Order progress",
+  ordered: "Ordered",
+  paid: "Paid",
+  handover: "Handover",
+  released: "Released",
+  refunded: "Refunded",
+  cancelled: "Cancelled",
+  left: "{time} left",
+};
+
+export function handoverSteps(state: OrderState, paid: boolean, l: StepLabels = EN): Step[] {
+  const ordered: Step = { label: l.ordered, status: "done", icon: Check };
   const awaiting = state === "created" || state === "awaiting_payment";
   const pay: Step = {
-    label: "Paid",
+    label: l.paid,
     status: paid ? "done" : awaiting ? "current" : "stopped",
     icon: CreditCard,
   };
   if (state === "cancelled") {
-    return [ordered, pay, { label: "Handover", status: "todo", icon: Handshake }, { label: "Cancelled", status: "ended", icon: Ban }];
+    return [ordered, pay, { label: l.handover, status: "todo", icon: Handshake }, { label: l.cancelled, status: "ended", icon: Ban }];
   }
   if (state === "expired_refunded") {
-    return [ordered, pay, { label: "Handover", status: "stopped", icon: Handshake }, { label: "Refunded", status: "ended", icon: RotateCcw }];
+    return [ordered, pay, { label: l.handover, status: "stopped", icon: Handshake }, { label: l.refunded, status: "ended", icon: RotateCcw }];
   }
   return [
     ordered,
     pay,
-    { label: "Handover", status: state === "completed" ? "done" : state === "locked" ? "current" : "todo", icon: Handshake },
-    { label: "Released", status: state === "completed" ? "done" : "todo", icon: Wallet },
+    { label: l.handover, status: state === "completed" ? "done" : state === "locked" ? "current" : "todo", icon: Handshake },
+    { label: l.released, status: state === "completed" ? "done" : "todo", icon: Wallet },
   ];
 }
 
@@ -51,6 +74,7 @@ export function HandoverProgress({
   expiresAt,
   now,
   tone = "light",
+  labels = EN,
   className,
 }: {
   state: OrderState;
@@ -58,15 +82,17 @@ export function HandoverProgress({
   expiresAt: number | null;
   now: number;
   tone?: "light" | "night";
+  /** Translated labels (buyer pages). */
+  labels?: StepLabels;
   className?: string;
 }) {
-  const steps = handoverSteps(state, lockedAt != null);
+  const steps = handoverSteps(state, lockedAt != null, labels);
   const night = tone === "night";
-  const left = state === "locked" && expiresAt && expiresAt > now ? `${formatSpan(expiresAt - now).split(" ")[0]} left` : null;
+  const left = state === "locked" && expiresAt && expiresAt > now ? labels.left.replace("{time}", formatSpan(expiresAt - now).split(" ")[0]) : null;
   const lit = (s: Step) => s.status === "done" || s.status === "current";
 
   return (
-    <ol aria-label="Order progress" className={cn("flex items-start", left && "pt-7", className)}>
+    <ol aria-label={labels.progress} className={cn("flex items-start", left && "pt-7", className)}>
       {steps.map((s, i) => {
         const Icon = s.status === "stopped" ? X : s.icon;
         return (
