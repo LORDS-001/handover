@@ -13,6 +13,8 @@ import { startWatcher } from "../src/lib/orders/watcher";
 import { createEscrow } from "../src/lib/payments";
 import { PayoutService } from "../src/lib/payouts";
 import { PLATFORM_FEE_RATE } from "../src/lib/catalog";
+import { allNotifiers, createInAppNotifier } from "../src/lib/notifications";
+import { PushService, pushSubject } from "../src/lib/push";
 
 const INTERVAL_MS = Number(process.env.WATCHER_INTERVAL_MS ?? 3000);
 
@@ -20,7 +22,7 @@ const config = getConfig();
 const db = openDatabase(config.DATABASE_PATH);
 const orders = new OrderService(db, createEscrow({ ...config, FIBER_LOG_CALLS: "0" }, db), config, Date.now, {
   reconcileSeeded: config.ESCROW_MODE === "simulated",
-  notify: createOrderNotifier(config, db),
+  notify: allNotifiers(createOrderNotifier(config, db), createInAppNotifier(db, new PushService(db, pushSubject(config.APP_URL)))),
 });
 
 console.log(`Watching orders every ${INTERVAL_MS}ms (${config.ESCROW_MODE} payments)`);

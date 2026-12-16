@@ -353,4 +353,18 @@ export const es: Messages = {
     starsOutOf5: "{n} de 5 estrellas",
     verifiedBuyerItem: "Comprador verificado · {item}",
   },
+  push: {
+    releasedTitle: "Entrega completada",
+    releasedBody: "{amount} se liberó a {seller} por {item}.",
+    refundedTitle: "Tu dinero volvió",
+    refundedBody: "{amount} por {item} volvió a ti.",
+    optIn: "Avísame cuando se libere o se reembolse",
+    optInHint: "Una notificación en este teléfono, aunque Handover esté cerrado.",
+    on: "Las notificaciones están activadas para este pedido",
+    turnOff: "Desactivar",
+    blocked: "Las notificaciones están bloqueadas para este sitio. Permítelas en la configuración de tu navegador.",
+    iosHint: "En iPhone, primero agrega Handover a tu pantalla de inicio y ábrelo desde ahí.",
+    unsupported: "Este navegador no puede mostrar notificaciones.",
+    failed: "No se pudieron activar las notificaciones. Inténtalo de nuevo.",
+  },
 };

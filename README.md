@@ -105,6 +105,8 @@ Sellers sign in with an emailed link, set up a shop in about a minute, and share
 </tr>
 </table>
 
+**Notifications.** The bell in the dashboard keeps a list of what happened: money locked, released or refunded, problem reports, new ratings and cash-outs. While the dashboard is open, new events also pop up on screen with a short chime (sellers can mute it). Sellers can turn on **phone alerts**, which arrive even when Handover is closed (Web Push; on iPhone, after adding Handover to the home screen). Buyers can turn them on too, from the locked-order page, to hear the moment their money is released or comes back. Buyer alerts are in the buyer's language.
+
 Sellers also get an email when money locks, is released or is refunded. They get a public track record of completed orders, repeat buyers, star ratings and any open buyer reports. Share links show which chat each sale came from. The track record also comes as a **picture sized for WhatsApp Status and Instagram Stories** ("42 safe handovers · 100% handed over · ★ 4.9"), which updates as they sell. Each one they post shows their own buyers how Handover works.
 
 ## Every payment, in the open
@@ -165,6 +167,7 @@ Payments run in **CKB**. RUSD is supported in the code (`NEXT_PUBLIC_PAYMENT_ASS
 | **The buyer's code** | Made in the buyer's browser. The server sees only its hash until release, and wrong guesses are limited per order. |
 | **Optional short code** | A buyer can ask for a 10-character code that's easier to type. Their browser seals the secret under it (PBKDF2 + AES-GCM, bound to the order) and uploads only that sealed copy; the server opens it when the seller types the short code. The trade-off, shown to the buyer: Handover then holds a sealed copy that 50 random bits protect. Wrong short codes are limited to 10 per seller per 10 minutes, and a replaced copy can't release anything because the secret must still match the payment hash. |
 | **Reports and ratings** | A report is accepted only with a key the buyer's browser derives from their code (SHA-256, domain-separated). The server stores only the key's hash, and the key can't be turned back into the code. Ratings need the code itself, which the seller already has once the money is released. Both are rate-limited per connection. |
+| **Phone alerts** | The server only sends to the browser push services (Google, Mozilla, Microsoft, Apple) over https, so a forged subscription can't make it call an internal address. A buyer can follow an order only with the key derived from their code, the same one used for reports. The signing keys are made on first use and stay on the server. |
 | **Sign-in** | One-time emailed links (single use, 15 minutes). Links and sessions are stored only as SHA-256 hashes. Cookies are httpOnly and SameSite. |
 | **Cash-out** | Money goes only to a wallet the seller confirmed with an emailed 6-digit code. Codes are hashed and allow 5 tries; 5 codes can be sent an hour. Changing the wallet pauses cash-outs for 24 hours, and every change and cash-out is emailed. If the connection drops mid-payment, the amount stays set aside rather than risk paying twice. |
 | **Shared demo wallet** | Pays orders up to ₦200,000, 10 times an hour per connection. What it pays can't be cashed out. |

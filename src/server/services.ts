@@ -5,13 +5,15 @@ import { getDb } from "@/lib/db";
 import type { Escrow } from "@/lib/escrow";
 import { PLATFORM_FEE_RATE } from "@/lib/catalog";
 import { ListingService } from "@/lib/listings";
+import { allNotifiers, createInAppNotifier, Inbox } from "@/lib/notifications";
 import { createOrderNotifier } from "@/lib/orders/notify";
 import { OrderService } from "@/lib/orders/service";
 import { PayoutService } from "@/lib/payouts";
+import { PushService, pushSubject } from "@/lib/push";
 import { UploadStore } from "@/lib/uploads";
 import { createEscrow } from "@/lib/payments";
 
-type Services = { orders: OrderService; escrow: Escrow; payouts: PayoutService };
+type Services = { orders: OrderService; escrow: Escrow; payouts: PayoutService; push: PushService; inbox: Inbox };
 const globalForServices = globalThis as unknown as { __handoverServices?: Services };
 
 /** Order service and payment rail, created once per process. No request-time guard: callers add their own. */
@@ -20,15 +22,18 @@ export function coreServices(): Services {
     const config = getConfig();
     const db = getDb(config.DATABASE_PATH);
     const escrow = createEscrow(config, db);
+    const push = new PushService(db, pushSubject(config.APP_URL));
     globalForServices.__handoverServices = {
       escrow,
+      push,
+      inbox: new Inbox(db),
       payouts: new PayoutService(db, escrow, {
         feeBps: Math.round(PLATFORM_FEE_RATE * 10_000),
         probeAmount: BigInt(10) ** BigInt(config.RUSD_DECIMALS),
       }),
       orders: new OrderService(db, escrow, config, Date.now, {
         reconcileSeeded: config.ESCROW_MODE === "simulated",
-        notify: createOrderNotifier(config, db),
+        notify: allNotifiers(createOrderNotifier(config, db), createInAppNotifier(db, push)),
       }),
     };
   }

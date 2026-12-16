@@ -13,8 +13,11 @@ const Body = z.object({ amount: z.string().regex(/^\d{1,30}$/, "Enter an amount 
 export const POST = handler(async (req) => {
   const { amount } = await readJson(req, Body);
   const seller = await payoutSeller();
-  const { payouts } = coreServices();
+  const { payouts, inbox, push } = coreServices();
   const payout = await payouts.request(seller.id, BigInt(amount));
+  const sent = `${formatRusd(payout.amount_rusd, getConfig().RUSD_DECIMALS)} ${payout.status === "sent" ? "sent" : "on its way"} to your wallet`;
+  const n = inbox.add(seller.id, { kind: "cashed_out", orderId: null, title: sent, body: `Cash-out reference ${payout.id}.`, url: "/dashboard/wallet" });
+  void push.notify(`seller:${seller.id}`, { title: n.title, body: n.body, url: n.url, tag: payout.id });
   sendNotice(seller.email, {
     subject: "You cashed out from Handover",
     title: `${formatRusd(payout.amount_rusd, getConfig().RUSD_DECIMALS)} ${payout.status === "sent" ? "sent" : "on its way"} to your wallet`,

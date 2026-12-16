@@ -351,4 +351,18 @@ export const pcm: Messages = {
     starsOutOf5: "{n} out of 5 stars",
     verifiedBuyerItem: "Verified buyer · {item}",
   },
+  push: {
+    releasedTitle: "Handover don complete",
+    releasedBody: "{amount} don go to {seller} for {item}.",
+    refundedTitle: "Your money don come back",
+    refundedBody: "{amount} for {item} don return to you.",
+    optIn: "Tell me when e release or return",
+    optInHint: "Notification for this phone, even if Handover close.",
+    on: "Notification dey on for this order",
+    turnOff: "Off am",
+    blocked: "This site no fit send notification. Allow am for your browser settings.",
+    iosHint: "For iPhone, add Handover to your home screen first, then open am from there.",
+    unsupported: "This browser no fit show notification.",
+    failed: "Notification no gree on. Try again.",
+  },
 };
