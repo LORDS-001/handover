@@ -13,11 +13,26 @@
 @custom-variant lg (@media (width >= 64rem) and (not (display-mode: standalone)));
 @custom-variant xl (@media (width >= 80rem) and (not (display-mode: standalone)));
 @custom-variant 2xl (@media (width >= 96rem) and (not (display-mode: standalone)));
-@custom-variant max-sm (@media (width < 40rem), (display-mode: standalone));
-@custom-variant max-md (@media (width < 48rem), (display-mode: standalone));
-@custom-variant max-lg (@media (width < 64rem), (display-mode: standalone));
-@custom-variant max-xl (@media (width < 80rem), (display-mode: standalone));
-@custom-variant max-2xl (@media (width < 96rem), (display-mode: standalone));
+@custom-variant max-sm {
+  @media (width < 40rem) { @slot; }
+  @media (display-mode: standalone) { @slot; }
+}
+@custom-variant max-md {
+  @media (width < 48rem) { @slot; }
+  @media (display-mode: standalone) { @slot; }
+}
+@custom-variant max-lg {
+  @media (width < 64rem) { @slot; }
+  @media (display-mode: standalone) { @slot; }
+}
+@custom-variant max-xl {
+  @media (width < 80rem) { @slot; }
+  @media (display-mode: standalone) { @slot; }
+}
+@custom-variant max-2xl {
+  @media (width < 96rem) { @slot; }
+  @media (display-mode: standalone) { @slot; }
+}
 
 /* ── Tokens (design.md §2) ─────────────────────────────────────────────── */
 :root {

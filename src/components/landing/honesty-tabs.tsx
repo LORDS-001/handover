@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleCheck, FlaskConical } from "lucide-react";
+import { CircleCheck, FlaskConical, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { PillTabs } from "./pill-tabs";
 
@@ -55,7 +55,25 @@ export function HonestyTabs({
       "Dispute handling, courier tracking and seller verification checks.",
     ],
   ];
-  const rows = value === "real" ? real : mocked;
+  const next = [
+    [
+      "Pages for freelancers",
+      "Freelancers share a page on social media, clients book and pay on it, and the money is held the same way. They're paid when the work is delivered: online, when the client confirms it, or in person, when they scan the client's code.",
+    ],
+    [
+      "Stablecoin payments",
+      "Prices and payments in RUSD, so a price in naira doesn't change between paying and handover.",
+    ],
+    [
+      "Mainnet and your own wallet",
+      "Real money on the Fiber main network, with wallets that buyers and sellers hold themselves.",
+    ],
+    [
+      "Cash-out to a bank",
+      "Sellers withdraw to a bank account in naira through a licensed payout partner.",
+    ],
+  ];
+  const rows = value === "real" ? real : value === "next" ? next : mocked;
   return (
     <div className="flex flex-col gap-6">
       <PillTabs
@@ -73,6 +91,11 @@ export function HonestyTabs({
             id: "mocked",
             label: "Simulated / not yet",
             icon: <FlaskConical size={16} aria-hidden />,
+          },
+          {
+            id: "next",
+            label: "Coming next",
+            icon: <Sparkles size={16} aria-hidden />,
           },
         ]}
       />

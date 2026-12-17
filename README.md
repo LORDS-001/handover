@@ -14,7 +14,7 @@ The buyer's money is held until the item is in their hands.
 ![Phone app](https://img.shields.io/badge/phone%20app-iPhone%20%26%20Android-3CC68A)
 ![License MIT](https://img.shields.io/badge/license-MIT-lightgrey)
 
-**[Open the live demo](https://handover.13-61-244-75.sslip.io/)** &nbsp;|&nbsp; [Try it in 2 minutes](#try-it-in-2-minutes) &nbsp;|&nbsp; [Phone app](#its-also-a-phone-app) &nbsp;|&nbsp; [How the money is held](#how-the-money-is-held) &nbsp;|&nbsp; [What's real](#whats-real-and-whats-simulated)
+**[Open the live demo](https://handover.13-61-244-75.sslip.io/)** &nbsp;|&nbsp; [Try it in 2 minutes](#try-it-in-2-minutes) &nbsp;|&nbsp; [Phone app](#its-also-a-phone-app) &nbsp;|&nbsp; [How the money is held](#how-the-money-is-held) &nbsp;|&nbsp; [What's real](#whats-real-and-whats-simulated) &nbsp;|&nbsp; [What's next](#whats-next)
 
 <sub>Built for the <i>Show Me the Use Case: Fiber Network Product Hackathon</i> (CKBoost). This is a test version: payments use test CKB, which has no cash value.</sub>
 
@@ -136,6 +136,14 @@ Anyone who paid can check their own payment there. Paste the code and the paymen
 | Following shops | Saved on the buyer's phone, because buyers don't have accounts. |
 
 Payments are in **CKB**. The code also supports the RUSD stablecoin, but that hasn't been tested yet.
+
+## What's next
+
+- **Pages for freelancers.** Designers, tailors, tutors, photographers and other freelancers make a page for their services and share it on WhatsApp, Instagram or X. Clients find them there, book and pay on the page. The money is held the same way it is for items. The freelancer gets paid when the work is delivered: online, when the client confirms they've received it, or in person, when the freelancer scans the client's code.
+- **Stablecoin payments (RUSD)**, so a price in naira doesn't change between paying and handover.
+- **The main Fiber network**, with real money and wallets that buyers and sellers hold themselves.
+- **Cash-out to a bank** in naira, through a licensed payout partner.
+- **Testing with real sellers in Lagos.**
 
 ## For developers
 
