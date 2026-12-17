@@ -543,8 +543,8 @@ export default function Landing() {
               className="text-[clamp(32px,calc(var(--vw)*4.2),52px)] leading-[1.02]"
             />
             <p className="text-[16px] leading-[26px] text-text-2">
-              Handover is a testnet MVP. Here is exactly which parts are real
-              and which are stand-ins.
+              Handover is a testnet MVP. Here is exactly which parts are real,
+              which are stand-ins, and what comes next.
             </p>
             <p className="inline-flex w-fit items-center gap-2.5 rounded-full border border-border bg-surface px-4 py-2 text-small text-text">
               <span
