@@ -11,7 +11,7 @@ Both appear on the [proof page](https://handover.13-61-244-75.sslip.io/proof). T
 
 Full-size copies of every image are in this [Google Drive folder](https://drive.google.com/drive/folders/16v8m00ruXTOD6mdg0AGcae1rlVK4VprU), sorted into Mobile Phone, Desktop and Other images.
 
-Prefer to watch? The [2-minute demo video](https://youtu.be/BfhNoF1O6OU) shows the same flow.
+Prefer to watch? The [2-minute demo video](https://youtu.be/RurhJuK4dyc) shows the same flow.
 
 **Jump to:** [Buyer](#buyer) · [Seller](#seller) · [Proof](#proof)
 
