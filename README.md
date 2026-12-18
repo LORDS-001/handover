@@ -14,11 +14,11 @@ The buyer's money is held until the item is in their hands.
 ![Phone app](https://img.shields.io/badge/phone%20app-iPhone%20%26%20Android-3CC68A)
 ![License MIT](https://img.shields.io/badge/license-MIT-lightgrey)
 
-**[Open the live demo](https://handover.13-61-244-75.sslip.io/)** &nbsp;|&nbsp; **[Watch the 2-minute video](https://youtu.be/BfhNoF1O6OU)** &nbsp;|&nbsp; [Try it in 2 minutes](#try-it-in-2-minutes) &nbsp;|&nbsp; [Every screen](docs/screenshots/README.md) &nbsp;|&nbsp; [Phone app](#its-also-a-phone-app) &nbsp;|&nbsp; [How the money is held](#how-the-money-is-held) &nbsp;|&nbsp; [What's real](#whats-real-and-whats-simulated) &nbsp;|&nbsp; [What's next](#whats-next)
+**[Open the live demo](https://handover.13-61-244-75.sslip.io/)** &nbsp;|&nbsp; **[Watch the 2-minute video](https://youtu.be/RurhJuK4dyc)** &nbsp;|&nbsp; [Try it in 2 minutes](#try-it-in-2-minutes) &nbsp;|&nbsp; [Every screen](docs/screenshots/README.md) &nbsp;|&nbsp; [Phone app](#its-also-a-phone-app) &nbsp;|&nbsp; [How the money is held](#how-the-money-is-held) &nbsp;|&nbsp; [What's real](#whats-real-and-whats-simulated) &nbsp;|&nbsp; [What's next](#whats-next)
 
 <sub>Built for the <i>Show Me the Use Case: Fiber Network Product Hackathon</i> (CKBoost). This is a test version: payments use test CKB, which has no cash value.</sub>
 
-<a href="https://youtu.be/BfhNoF1O6OU"><img src="docs/images/demo-video.jpg" alt="Watch the Handover demo video on YouTube (2:24)" width="900"></a><br>
+<a href="https://youtu.be/RurhJuK4dyc"><img src="docs/images/demo-video.jpg" alt="Watch the Handover demo video on YouTube (2:24)" width="900"></a><br>
 <sub>▶ Click to watch the demo on YouTube (2:24)</sub>
 
 </div>
