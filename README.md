@@ -14,7 +14,7 @@ The buyer's money is held until the item is in their hands.
 ![Phone app](https://img.shields.io/badge/phone%20app-iPhone%20%26%20Android-3CC68A)
 ![License MIT](https://img.shields.io/badge/license-MIT-lightgrey)
 
-**[Open the live demo](https://handover.13-61-244-75.sslip.io/)** &nbsp;|&nbsp; [Try it in 2 minutes](#try-it-in-2-minutes) &nbsp;|&nbsp; [Phone app](#its-also-a-phone-app) &nbsp;|&nbsp; [How the money is held](#how-the-money-is-held) &nbsp;|&nbsp; [What's real](#whats-real-and-whats-simulated) &nbsp;|&nbsp; [What's next](#whats-next)
+**[Open the live demo](https://handover.13-61-244-75.sslip.io/)** &nbsp;|&nbsp; [Try it in 2 minutes](#try-it-in-2-minutes) &nbsp;|&nbsp; [Every screen](docs/screenshots/README.md) &nbsp;|&nbsp; [Phone app](#its-also-a-phone-app) &nbsp;|&nbsp; [How the money is held](#how-the-money-is-held) &nbsp;|&nbsp; [What's real](#whats-real-and-whats-simulated) &nbsp;|&nbsp; [What's next](#whats-next)
 
 <sub>Built for the <i>Show Me the Use Case: Fiber Network Product Hackathon</i> (CKBoost). This is a test version: payments use test CKB, which has no cash value.</sub>
 
@@ -117,6 +117,8 @@ Sellers can run all of this from their phone: see [It's also a phone app](#its-a
 5. To see the seller side, tap **Try the demo shop** on the home page. It's a shared shop with orders waiting, so you can open an order, scan a code or give a refund. To make your own shop, tap **Start selling** and sign in with your email. List something, buy it from another browser, then scan the code from **Dashboard > Scan code**.
 
 Have your own Fiber node? At checkout, open **Pay from your own Fiber wallet** and pay from there. The money is held the same way.
+
+No time to try it? **[See every screen](docs/screenshots/README.md)** on a phone and a computer, from a real run on the live site.
 
 ## Every payment is public
 
