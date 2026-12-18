@@ -9,6 +9,8 @@ All screenshots were taken on the **live site** on 18 Dec 2026, with payments on
 
 Both appear on the [proof page](https://handover.13-61-244-75.sslip.io/proof). The seller screens come from the shared demo shop ("Tola Thrift (Demo)"), so they show its banner.
 
+Full-size copies of every image are in this [Google Drive folder](https://drive.google.com/drive/folders/16v8m00ruXTOD6mdg0AGcae1rlVK4VprU), sorted into Mobile Phone, Desktop and Other images.
+
 **Jump to:** [Buyer](#buyer) · [Seller](#seller) · [Proof](#proof)
 
 ---
