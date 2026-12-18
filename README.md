@@ -118,7 +118,7 @@ Sellers can run all of this from their phone: see [It's also a phone app](#its-a
 
 Have your own Fiber node? At checkout, open **Pay from your own Fiber wallet** and pay from there. The money is held the same way.
 
-No time to try it? **[See every screen](docs/screenshots/README.md)** on a phone and a computer, from a real run on the live site.
+No time to try it? **[See every screen](docs/screenshots/README.md)** on a phone and a computer, from a real run on the live site. The full-size images are also in a [Google Drive folder](https://drive.google.com/drive/folders/16v8m00ruXTOD6mdg0AGcae1rlVK4VprU).
 
 ## Every payment is public
 
